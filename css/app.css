@@ -1,0 +1,83 @@
+/* Tambahan kecil di atas kit/tokens.css + kit/kit.css: hal yang tidak praktis ditulis sebagai kelas Tailwind */
+:root{--nav-w:232px;--menu-icon-bg:color-mix(in srgb,rgb(var(--fg)) 10%,rgb(var(--side)))}
+:root.dark{--menu-icon-bg:color-mix(in srgb,black 30%,rgb(var(--side)))}
+/* Warna header, termasuk baris bertingkat, kolom sticky, dan ringkasan rekap. */
+table thead{
+  --mute:var(--dim);
+  --line:var(--line2);
+}
+#workspace table :is(thead,thead tr,thead th,thead td),
+#workspace .recap-table :is(.recap-leading th,.recap-leading td,tfoot,tfoot th,tfoot td){background-color:var(--menu-icon-bg)}
+/* Baris region belum commit (tabel lama: oranye). Latar dibuat pekat karena kolom kunci menempel saat digeser. */
+.recap-table tr.recap-warn>*{background:linear-gradient(rgb(245 158 11/.14),rgb(245 158 11/.14)),rgb(var(--card))}
+
+.profile-item{display:flex;width:100%;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;text-align:left;font-size:13px}
+.profile-item:hover,.profile-item:focus-visible{background:rgb(var(--hover))}
+.profile-item svg{color:rgb(var(--mute))}
+.profile-item.text-red-500 svg{color:inherit}
+.profile-popup[hidden]{display:none}
+html{scrollbar-gutter:stable}
+/* sidebar: laci di layar kecil, tetap di kiri mulai 1024px */
+#side{transition:transform .2s cubic-bezier(.22,1,.36,1)}
+@media (max-width:1023.98px){body:not([data-nav=open]) #side{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}}
+body:not([data-nav=open]) #scrim{display:none}
+/* skeleton saat memuat */
+@keyframes sk{to{background-position:-200% 0}}
+.sk{background:linear-gradient(90deg,rgb(var(--hover)) 25%,rgb(var(--line)) 50%,rgb(var(--hover)) 75%);background-size:200% 100%;animation:sk 1.2s linear infinite;border-radius:6px}
+/* depot-viz: diverging biru (M1 naik) / merah (M1 turun), abu = selisih <1%. Mode gelap punya langkah sendiri: makin besar makin terang */
+:root{--dv-0:#e9e9ec;--dv-b1:#c7dbfb;--dv-b2:#78a8f4;--dv-b3:#1f63d6;--dv-r1:#f8cdc8;--dv-r2:#ec7f75;--dv-r3:#c4291f}
+:root.dark{--dv-0:#38383b;--dv-b1:#1e3a66;--dv-b2:#2f5fae;--dv-b3:#4f86e6;--dv-r1:#552421;--dv-r2:#9f3b33;--dv-r3:#e35d52}
+#nav [data-glabel]:empty{display:none}
+#nav [data-label],#nav [data-glabel]{text-transform:capitalize}
+#nav [data-parent]{height:2rem}
+#nav a[aria-current="page"]{background-color:rgb(var(--accent));color:#fff}
+#nav [data-nav-icon]{background-color:var(--menu-icon-bg)}
+#nav [data-nav-icon] svg{stroke-width:1.25px}
+#nav a[aria-current="page"] [data-nav-icon]{background-color:#fff;color:rgb(var(--accent))}
+dialog:has([data-mapping-form]){max-width:760px}
+.mapping-options{max-block-size:min(calc(10 * 2.25rem + .75rem + 2px),60dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:rgb(var(--thumb)) transparent;padding:.375rem}
+.mapping-options-grid{display:grid;grid-template-columns:minmax(max-content,1fr);gap:0 .75rem}
+@media(min-width:700px){.mapping-options-grid{grid-template-columns:repeat(2,minmax(max-content,1fr))}}
+.forecast-matrix thead,.forecast-matrix tfoot{position:sticky;z-index:2;background:rgb(var(--raise))}
+.forecast-matrix thead{top:0}
+.forecast-matrix tfoot{bottom:0}
+.forecast-matrix tfoot .kit-stk{background:rgb(var(--raise))}
+.forecast-matrix thead tr:last-child th,.forecast-matrix tbody td{border-bottom:1px solid rgb(var(--line))}
+.forecast-matrix tbody tr{height:auto}
+.forecast-matrix thead tr:last-child th:nth-child(n+5)>div{justify-content:flex-end}
+.forecast-matrix tbody td:nth-child(n+5),.forecast-matrix tfoot td:nth-child(n+5){text-align:right;white-space:nowrap}
+.forecast-matrix thead tr:last-child th:nth-child(3n+5),.forecast-matrix tbody td:nth-child(3n+5),.forecast-matrix tfoot td:nth-child(3n+5){border-left:1px solid rgb(var(--line))}
+.forecast-matrix tfoot th,.forecast-matrix tfoot td{border-top:1px solid rgb(var(--line))}
+.recap-scroll{max-height:540px;overflow:auto;overscroll-behavior:contain}
+.recap-table thead,.recap-table tfoot{position:sticky;z-index:2}
+.recap-table thead{top:0}
+.recap-table tfoot{bottom:0}
+.recap-table th,.recap-table td{padding:6px 12px;border-right:1px solid rgb(var(--line2));border-bottom:1px solid rgb(var(--line2))}
+.recap-table .recap-material{width:132px;min-width:112px;overflow-wrap:anywhere}
+.recap-table{--no-width:48px}
+.recap-table .recap-key.recap-no{left:0;width:var(--no-width);min-width:var(--no-width);max-width:var(--no-width);text-align:center}
+.recap-table .recap-key{position:sticky;left:var(--no-width);z-index:1;min-width:188px;background:rgb(var(--card));text-align:left;font-weight:500;white-space:nowrap}
+.ot-recap-table{--no-width:0px}
+.ot-recap-table .recap-key{min-width:160px;max-width:210px;white-space:normal}
+.ot-recap-m1 .recap-key{min-width:280px;max-width:none;white-space:nowrap}
+@media(max-width:639px){
+  .ot-recap-m1 .recap-key{position:static}
+}
+#nav nav,dialog,[role=listbox]{overscroll-behavior:contain}
+body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
+#workspace{transition:padding-left .2s ease}
+@media(min-width:1024px){
+  .nav-collapsed #side{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+  .nav-collapsed #workspace{padding-left:0}
+  .nav-collapsed #expandNav{display:grid}
+}
+@media(hover:hover){
+  #side:not(:hover) nav{scrollbar-color:transparent transparent}
+}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#dvTiles>div{flex:1;min-width:192px;border:0;border-bottom:2px solid rgb(var(--line));border-radius:0;background:transparent}
+#dvTiles>div:last-child{background:rgb(var(--active))}
+#dvTiles>div>div:nth-child(2){font-weight:500}

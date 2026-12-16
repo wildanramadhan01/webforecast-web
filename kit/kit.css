@@ -1,0 +1,81 @@
+/* Kestrel kit styles that Tailwind classes cannot express easily. Load after tokens.css. */
+body{background:rgb(var(--bg));color:rgb(var(--fg));font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:13.5px;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid rgb(var(--accent));outline-offset:2px}
+/* scrollbars as in Kestrel: thin 6px grey thumb, always visible, so a table wider than its card shows its horizontal scrollbar */
+html{scrollbar-color:rgb(var(--thumb)) rgb(var(--bg))}
+*{scrollbar-width:thin;scrollbar-color:rgb(var(--thumb)) transparent}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgb(var(--thumb));border-radius:9px}
+.scroll-x{overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgb(var(--thumb)) transparent}
+/* checkbox: 14x14, radius 4px, checked = brand */
+input.cb{appearance:none;width:14px;height:14px;border:1.5px solid rgb(var(--line2));border-radius:4px;background:transparent;cursor:pointer;display:inline-grid;place-items:center;flex:none}
+@media (hover:hover){input.cb:hover{border-color:rgb(var(--line3))}}
+input.cb:checked,input.cb:indeterminate{background:rgb(var(--accent));border-color:rgb(var(--accent))}
+input.cb:indeterminate::after{content:"";width:7px;height:1.5px;background:#fff}
+input.cb:checked::after{content:"";width:3.5px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-.5px,-.5px)}
+input.cb:disabled{opacity:.4}
+/* toggle: 26x15, on = brand, off = line2 */
+.tog{width:26px;height:15px;border-radius:99px;background:rgb(var(--accent));position:relative;flex:none;cursor:pointer;border:0}
+.tog::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;top:2.5px;right:2.5px}
+.tog.off{background:rgb(var(--line2))}
+.tog.off::after{right:auto;left:2.5px}
+.tog:disabled{opacity:.4;cursor:default}
+/* dropdown trigger (.ddb): 28px like every field, border line, label + chevron */
+.ddb{display:inline-flex;align-items:center;justify-content:space-between;gap:.5rem;height:1.75rem;padding:0 .5rem;font-size:13px;border-radius:.5rem;border:1px solid rgb(var(--line));color:rgb(var(--fg));background:rgb(var(--field));white-space:nowrap;min-width:0}
+@media (hover:hover){.ddb:hover{background:rgb(var(--hover))}}
+.ddb:disabled{opacity:.4;pointer-events:none}
+.kit-clearable-dropdown{position:relative;display:block;max-width:100%}
+.kit-clearable-dropdown .ddb{width:100%}
+.kit-date-reset[hidden]{display:none}
+.kit-dropdown-clear{position:absolute;right:25px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:20px;height:20px;border-radius:4px;color:rgb(var(--mute))}
+.kit-dropdown-clear[hidden]{display:none}
+.kit-dropdown-clear:hover,.kit-dropdown-clear:focus-visible{background:rgb(var(--hover));color:rgb(var(--fg))}
+.kit-search-dropdown:not(.hidden){display:flex;flex-direction:column;overflow:hidden;padding:0}
+.kit-search-dropdown-bar{flex:none;padding:6px;border-bottom:1px solid rgb(var(--line))}
+.kit-search-dropdown-bar>label{max-width:none;height:32px}
+.kit-search-dropdown [data-options]{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px}
+.kit-search-dropdown [role=option]{height:32px;padding-inline:8px}
+.kit-search-dropdown [role=option][aria-selected=true]{background:rgb(var(--accent)/.12)}
+[data-toolbar]:empty{display:none}
+/* step bar and cards use Tailwind classes; the page background dot grid is optional */
+.bg-dots{background-image:radial-gradient(rgb(var(--line3) / .45) 1px,transparent 1.3px);background-size:18px 18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* sidebar icon-only mode: add class "kit-rail" to the <aside> (kitSidebar marks labels with data-label / data-glabel) */
+.kit-rail [data-label],.kit-rail [data-glabel],.kit-rail [data-sub],.kit-rail [data-hide-rail]{display:none!important}
+.kit-rail nav a,.kit-rail [data-parent]{justify-content:center;padding-left:0;padding-right:0}
+.kit-rail [data-g]+[data-g]{margin-top:.5rem;padding-top:.5rem;border-top:1px solid rgb(var(--line))}
+.kit-rail [data-gitems]{display:block!important}
+/* sticky table columns (kitTable stickyLeft / actions): opaque so scrolled cells don't show through, row hover mixed in */
+table .kit-stk{position:sticky;z-index:1;background:rgb(var(--card))}
+.kit-data-table thead th:not(.kit-stk){position:relative}
+.kit-col-resize{position:absolute;inset:0 0 0 auto;width:12px;cursor:col-resize;touch-action:none;user-select:none}
+.kit-col-resize::after{content:"";position:absolute;right:1px;top:50%;width:1px;height:14px;transform:translateY(-50%);background:rgb(var(--line3));pointer-events:none}
+.kit-col-resize:focus-visible::after,.kit-col-resize:active::after{width:2px;background:rgb(var(--accent))}
+@media(hover:hover){.kit-col-resize:hover::after{width:2px;background:rgb(var(--accent))}}
+table thead .kit-stk{background:rgb(var(--raise))}
+@media (hover:hover){table tr:hover>.kit-stk{background:rgb(var(--hover))}}
+table .kit-stk-edge{box-shadow:inset -1px 0 rgb(var(--line)),6px 0 8px -6px rgb(0 0 0/.18)}
+table .kit-stk-r{right:0;box-shadow:inset 1px 0 rgb(var(--line)),-6px 0 8px -6px rgb(0 0 0/.18)}
+.dark table .kit-stk-edge{box-shadow:inset -1px 0 rgb(var(--line)),6px 0 8px -6px rgb(0 0 0/.6)}
+.dark table .kit-stk-r{box-shadow:inset 1px 0 rgb(var(--line)),-6px 0 8px -6px rgb(0 0 0/.6)}
+.kit-rail [data-active-parent]{background:rgb(var(--accent));color:#fff}
+/* search fields (as in Kestrel): no native cancel button; kit.js adds a clear (x) button that shows only while the field has text */
+input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+.in-clear{display:grid}
+.in-clear[hidden]{display:none}
+input:placeholder-shown + .in-clear{display:none}
+.kit-search-hit{border-radius:3px;background:color-mix(in srgb,rgb(var(--accent)) 24%,rgb(var(--card)));color:rgb(var(--fg))}
+.dark .kit-search-hit{background:color-mix(in srgb,rgb(var(--accent)) 38%,rgb(var(--card)))}
+/* better-ui polish */
+/* controls draw their own hover/pressed state: no grey tap flash on touch */
+a,button,label,summary,[role=option],[role=menuitem],[role=tab]{-webkit-tap-highlight-color:transparent}
+/* scrolling inside a popup, menu, dialog or side panel never scrolls the page behind; tables never trigger history swipe */
+dialog,[role=dialog],[role=listbox],[role=menu],.overflow-y-auto,.overflow-auto,[data-years]{overscroll-behavior:contain}
+.scroll-x{overscroll-behavior-x:contain}
+/* icon stroke follows the text beside it: 1.5px next to regular text, 2px next to medium/semibold (24-grid icons drawn at 12–16px) */
+svg[stroke-width="2"]{stroke-width:1.5px}
+svg[stroke-width="2"] :is(path,circle,rect,line,polyline,polygon,ellipse){vector-effect:non-scaling-stroke}
+:is(.font-medium,.font-semibold) svg[stroke-width="2"]{stroke-width:2px}
+/* forced-colors mode drops box-shadow: keep the sticky column dividers visible */
+@media (forced-colors:active){table .kit-stk-edge{border-right:1px solid CanvasText}table .kit-stk-r{border-left:1px solid CanvasText}}
