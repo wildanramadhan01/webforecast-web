@@ -37,7 +37,7 @@ const STATUS={Active:'success',Success:'success',Selesai:'success',Proses:'warni
 const EDIT_I=ico('M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'),DEL_I=ico('M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
 
 /* tableHTML hanya menaruh penanda; MutationObserver di bawah memasang kitTable setiap kali penanda masuk ke #content */
-const WT={},WT_ON=new WeakSet(),tableSearch=new WeakMap();let wtN=0;
+const WT={},WT_ON=new WeakSet(),tableSearch=new WeakMap(),mountedTables=new Map(),pageFacetState={};let wtN=0;
 function applyPageTableSearch(table) {
   const search = content.querySelector('[data-page-toolbar] [data-q], #progress-search [data-q]');
   if (search) tableSearch.get(table)?.(search.value, FV.qb);
@@ -68,9 +68,9 @@ function materialTable() {
   return tableHTML(C.prod,'md-mat',10,'',{rows});
 }
 function terminalTable(region, fungsi) {
+  const regions=selectedValues(region,OPT.region),functions=selectedValues(fungsi,OPT.fungsi);
   const rows = TERMINAL_PLANTS.filter(plant=>
-    (!OPT.region.includes(region) || plant.region === region) &&
-    (!OPT.fungsi.includes(fungsi) || plant.fungsi === fungsi)
+    regions.includes(plant.region) && functions.includes(plant.fungsi)
   ).map(({code,name,region,fungsi})=>[code,name,region,fungsi,'Terminal']);
   return tableHTML(C.depot,'md-dep',10,'',{rows});
 }
@@ -151,9 +151,9 @@ const DEPOT_MATERIAL_EXAMPLE = {
 };
 function depotMaterialTable({bulan, tahun, fungsi}) {
   const example = DEPOT_MATERIAL_EXAMPLE;
-  const matches = bulan === example.bulan && tahun === example.tahun && fungsi === example.fungsi;
+  const matches = bulan === example.bulan && tahun === example.tahun && selectedValues(fungsi,OPT.fungsi).includes(example.fungsi);
   const rows = WORK_DAY_PLANTS.map(([name, code], index) => [
-    name, code, fungsi, `${bulan} ${tahun}`,
+    name, code, example.fungsi, `${bulan} ${tahun}`,
     example.materials.filter((_, material) => index === 0 || (material + index * 3) % 14 < 4 + index % 9)
   ]);
   return tableHTML(C.mat, 'r-chk', 10, '', {
@@ -214,15 +214,18 @@ function mountTable(el){
   });
   // filter hanya untuk kolom bernilai pasti (sedikit pilihan), bukan angka atau kode unik (DESIGN.md §4 aturan 7)
   const filterChoices = {};
+  const filterState=pageFacetState[CUR.id]??(pageFacetState[CUR.id]={});
+  const mainFilterForColumn={region:'region',umps:'region',fungsi:'fungsi',produk:'produk',material:'produk','material name':'produk','nama produk':'produk',depot:'depot','plant name':'plant',plant:'plant'};
   const kc=dc.map(c=>{
-    if(options.disableColumnFilters)return [c.key,c.l,true,false];
+    const alreadyInToolbar=CUR.f?.includes(mainFilterForColumn[c.l.toLowerCase()])||c.l==='Periode'&&CUR.f?.includes('bulan')&&CUR.f?.includes('tahun');
+    if(options.disableColumnFilters||alreadyInToolbar){delete filterState[c.key];return [c.key,c.l,true,false];}
     const choices=options.filterChoices?.[c.l];
     if(choices){
       filterChoices[c.key]=choices;
       return [c.key,c.l,true,true];
     }
     const count=new Set(data.map(row=>row[c.key])).size;
-    return [c.key,c.l,true,!['n','p','percent','decimal','delta','datetime','materials'].includes(c.k)&&count>1&&count<=12];
+    return [c.key,c.l,true,!['n','p','percent','decimal','delta','datetime','materials'].includes(c.k)&&(Boolean(filterState[c.key]?.length)||count>1&&count<=12)];
   });
   const kind=Object.fromEntries(dc.map(c=>[c.key,c.k]));
   const render=(row,k)=>{const v=row[k];
@@ -263,7 +266,8 @@ function mountTable(el){
   api=kitTable(el.querySelector('table'),kc,data,{perPage:per,numbered:true,render,
     stickyLeft:options.stickyLeft,columnGroups:options.columnGroups,sumFrom:options.sumFrom,summarize:options.summarize,empty:options.empty,filterChoices,
     filterLabel:(key,value)=>kind[key]==='dateShort'?kitDmyShort(value):value,
-    toolbar:{label:CUR?CUR.t:'data',externalSearch:hasTableToolbar(CUR),search:options.search,...options.toolbar},
+    toolbar:{label:CUR?CUR.t:'data',externalSearch:hasTableToolbar(CUR),search:options.search,columnFilters:true,
+      filterContainer:content.querySelector('[data-main-filters]'),filterState,...options.toolbar},
     actions:options.actions ?? (hasAct?()=>rowActions:null),actionLabel:CUR.deleteOnly?'Delete':'Action',
     onAction:async(k,row)=>{
       if(options.onAction){
@@ -281,10 +285,14 @@ function mountTable(el){
       if(await kitConfirm({title:'Hapus baris ini?',desc:'Baris akan hilang dari daftar. Tindakan ini tidak bisa dibatalkan.',ok:'Hapus',tone:'danger'})){
         data=data.filter(x=>x!==row);api.setRows(data);kitToast('Baris dihapus')}}});
   tableSearch.set(el, api.setSearch);
+  mountedTables.set(el,api);
   applyPageTableSearch(el);
-  if(cfg.extra)el.querySelector('[data-toolbar]').insertAdjacentHTML('beforeend',`<div class="sm:ml-auto">${cfg.extra}</div>`);
+  if(cfg.extra)(el.querySelector('[data-table-search-row]')||el.querySelector('[data-toolbar]')).insertAdjacentHTML('beforeend',`<div class="sm:ml-auto">${cfg.extra}</div>`);
 }
-new MutationObserver(()=>document.querySelectorAll('#content [data-wt]').forEach(el=>WT_ON.has(el)||mountTable(el))).observe(document.getElementById('content'),{childList:true,subtree:true});
+new MutationObserver(()=>{
+  mountedTables.forEach((api,el)=>{if(!el.isConnected){api.destroy();mountedTables.delete(el);}});
+  document.querySelectorAll('#content [data-wt]').forEach(el=>WT_ON.has(el)||mountTable(el));
+}).observe(document.getElementById('content'),{childList:true,subtree:true});
 
 const forecastNumber = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const OT_RECAP_COLUMNS = [
@@ -336,19 +344,21 @@ function dailyForecastTable(month, year, product, region, fungsi) {
   const days = new Date(Number(year), monthIndex + 1, 0).getDate();
   const cols = [...C.daily,
     ...Array.from({length:days}, (_, index)=>[String(index + 1), 'decimal'])];
-  const products = product === ALL_DAILY_PRODUCTS ? DAILY_PRODUCTS : [product];
+  const products=selectedValues(product,DAILY_PRODUCTS);
+  const regions=selectedValues(region,OPT.region);
+  const functions=Array.isArray(fungsi)?fungsi:[fungsi];
   const rows = OPT.region.flatMap((name, index) => {
-    if (OPT.region.includes(region) && name !== region) return [];
+    if (!regions.includes(name)) return [];
     const umps = index + 1;
     return Array.from({length:10}, (_, depot) => {
       const code = String(1000 + umps * 100 + depot + 1);
       const depotName = `Depot Contoh ${umps}.${String(depot + 1).padStart(2, '0')}`;
       return products.map(material => {
-        const random = rng([year, month, material, fungsi, code].join('|'));
-        const values = Array.from({length:days}, ()=> {
-          const value = random();
-          return value < .25 ? 0 : Math.round(value * 42000) / 100;
+        const series=functions.map(func=>{
+          const random=rng([year,month,material,func,code].join('|'));
+          return Array.from({length:days},()=>{const value=random();return value<.25?0:Math.round(value*42000)/100;});
         });
+        const values=Array.from({length:days},(_,day)=>Math.round(series.reduce((sum,row)=>sum+row[day],0)*100)/100);
         return [depotName, code, String(umps), material, ...values];
       });
     }).flat();
@@ -360,8 +370,9 @@ function dailyForecastTable(month, year, product, region, fungsi) {
 const monthlyMaterialLabel = material => material.replace(/_MIX$/, ' COMPONENT').replaceAll('_', ' ');
 
 function monthlyForecastRows(month, year, region) {
+  const regions=selectedValues(region,OPT.region);
   return OPT.region.flatMap((name, index) => {
-    if (region !== 'Kantor Pusat' && name !== region) return [];
+    if (!regions.includes(name)) return [];
     const umps = index + 1;
     return Array.from({ length: 10 }, (_, depotIndex) => {
       const serial = depotIndex + 1;
@@ -400,12 +411,14 @@ const sumColumns = rows => rows[0].slice(1).map((_, index) => {
   return column.length ? column.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100 : null;
 });
 /* Rekap M+1: Region mengikuti tangkapan layar lama (satu region belum commit, nilai 0,00, kolom COMPONENT kosong); Depot berisi angka contoh. */
-function recapM1Sections(month, year) {
+function recapM1Sections(month, year, fungsi) {
   const materials = MAT41.map(monthlyMaterialLabel);
   const zeros = MAT41.flatMap(() => [0, 0, 0]);
   const regionRow = ['Ex UPMS 5', ...MAT41.flatMap(material => material.endsWith('_MIX') ? [null, null, null] : [0, 0, 0])];
   // `|M+1` hanya mengubah seed, supaya angka contoh tidak sama dengan Rekap M+2.
-  const depotRows = monthlyForecastRows(month, `${year}|M+1`, MONTHLY_REGIONS[0]).map(([depot, , , ...values]) => [depot, ...values]);
+  const functions=Array.isArray(fungsi)?fungsi:[fungsi];
+  const data=functions.map(func=>monthlyForecastRows(month,`${year}|M+1${OPT.fungsi.includes(func)&&func!=='Gabungan'?'|'+func:''}`,MONTHLY_REGIONS[0]).map(([depot,,, ...values])=>[depot,...values]));
+  const depotRows=data[0].map((row,index)=>[row[0],...sumColumns(data.map(items=>items[index]))]);
   const depotTotals = sumColumns(depotRows);
   const days = new Date(Number(year), OPT.bulan.indexOf(month) + 1, 0).getDate() || 30;
   return [
@@ -416,10 +429,11 @@ function recapM1Sections(month, year) {
   ];
 }
 function realizationRecapSections(month, year, level, region, fungsi) {
-  const seedYear = `${year}|Realisasi|${fungsi}`;
-  const regions = level === 'Depot' && OPT.region.includes(region) ? [region] : OPT.region;
+  const regions = level === 'Depot' ? selectedValues(region,OPT.region) : OPT.region;
+  const functions=Array.isArray(fungsi)?fungsi:[fungsi];
   const rows = regions.flatMap(name => {
-    const depots = monthlyForecastRows(month, seedYear, name).map(([depot, , , ...values]) => [depot, ...values]);
+    const byFunction=functions.map(func=>monthlyForecastRows(month,`${year}|Realisasi|${func}`,name).map(([depot,,, ...values])=>[depot,...values]));
+    const depots=byFunction[0].map((row,index)=>[row[0],...sumColumns(byFunction.map(data=>data[index]))]);
     return level === 'Region' ? [[name, ...sumColumns(depots)]] : depots;
   });
   return [{
@@ -431,10 +445,11 @@ function realizationRecapSections(month, year, level, region, fungsi) {
 function recapSections(period, month, year, level, region, fungsi) {
   if (period === 'Realisasi') return realizationRecapSections(month, year, level, region, fungsi);
   if (period === 'M+3') return RECAP_M3;
-  if (period === 'M+1') return recapM1Sections(month, year);
+  if (period === 'M+1') return recapM1Sections(month, year, fungsi);
   // Tabel lama: tiap material punya Value Forecast M3, Value Forecast M2, SELISIH (M2 − M3).
-  const seedYear = OPT.fungsi.includes(fungsi) && fungsi !== 'Gabungan' ? `${year}|${fungsi}` : year;
-  const rows = monthlyForecastRows(month, seedYear, MONTHLY_REGIONS[0]).map(([depot, , , ...values]) => [depot, ...values]);
+  const functions=Array.isArray(fungsi)?fungsi:[fungsi];
+  const data=functions.map(func=>monthlyForecastRows(month,OPT.fungsi.includes(func)&&func!=='Gabungan'?`${year}|${func}`:year,MONTHLY_REGIONS[0]).map(([depot,,, ...values])=>[depot,...values]));
+  const rows=data[0].map((row,index)=>[row[0],...sumColumns(data.map(items=>items[index]))]);
   return [{ label: 'Depot', materials: MAT41.map(monthlyMaterialLabel), metrics: RECAP_M2_METRICS, dv: true, rows, totals: ['Total', ...sumColumns(rows)] }];
 }
 
@@ -452,6 +467,7 @@ function chartHitAreas(points,left,right,top,bottom){
   }).join('');
 }
 function lineChart(seed,w=640,h=240){
+  w=Math.max(w,480);
   const r=rng(seed),p=32,fc=[],rl=[];
   for(let i=0;i<12;i++){const b=520+Math.sin(i/2)*60;fc.push(b+r()*30);rl.push(b+(r()-.5)*70)}
   const mx=700,mn=380,X=i=>p+i*(w-p*2)/11,Y=v=>h-p-(v-mn)/(mx-mn)*(h-p*2);
@@ -461,13 +477,13 @@ function lineChart(seed,w=640,h=240){
     return `C${mid} ${Y(a[i-1])} ${mid} ${Y(v)} ${X(i)} ${Y(v)}`;
   }).join(' ');
   const mon=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-  return `<svg class="w-full h-auto" viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik forecast dan realisasi per bulan">
+  return `<div class="scroll-x min-w-0"><svg class="w-full min-w-[480px] h-auto" viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik forecast dan realisasi per bulan">
    ${[0,1,2,3].map(i=>`<line x1="${p}" x2="${w-p}" y1="${p+i*(h-p*2)/3}" y2="${p+i*(h-p*2)/3}" stroke-dasharray="4 4" stroke="rgb(var(--line))"/>`).join('')}
-   ${mon.map((m,i)=>i%2?"":`<text x="${X(i)}" y="${h-8}" font-size="11" text-anchor="middle" fill="rgb(var(--mute))">${m}</text>`).join('')}
+   ${mon.map((m,i)=>`<text x="${X(i)}" y="${h-8}" font-size="11" text-anchor="middle" fill="rgb(var(--mute))">${m}</text>`).join('')}
    <path d="${path(fc)}" fill="none" stroke="rgb(var(--accent))" stroke-width="2" stroke-linecap="round"/>
    <path d="${path(rl)}" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4"/>
    ${rl.map((value,i)=>`<circle cx="${X(i)}" cy="${Y(value)}" r="2.5" fill="#10b981"/>`).join('')}
    ${chartHitAreas(mon.map((month,i)=>({x:X(i),title:`${OPT.bulan[i]} ${CURRENT_PERIOD.tahun}`,rows:[['Forecast',`${forecastNumber.format(fc[i])} KL`],['Realisasi',`${forecastNumber.format(rl[i])} KL`],['Selisih',`${forecastNumber.format(rl[i]-fc[i])} KL`]]})),p,w-p,p,h-p)}
-</svg>
+</svg></div>
    <div class="mt-2 flex gap-4 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-4 h-0 border-t-2 border-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 border-t-2 border-dotted border-emerald-500 !h-0"></i>Realisasi</span></div>`;
 }

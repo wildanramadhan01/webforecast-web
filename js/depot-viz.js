@@ -49,12 +49,14 @@ function depotVizHTML(p){
   return `<section class="${SEC} mt-4" aria-labelledby="dvH">
   <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-2.5 pt-1.5 pb-2">
     <div><h2 id="dvH" class="text-[14px] font-medium">Forecast ${C.a} vs ${C.b} per depot</h2></div>
-    <label class="flex items-center gap-2 text-[13px] text-soft cursor-pointer"><button type="button" id="dvMix" class="tog off" role="switch" aria-checked="false" aria-label="Tampilkan material _MIX dan _TOTAL"></button>Tampilkan _MIX dan _TOTAL</label>
   </div>
   <div id="dvTiles" class="flex overflow-x-auto rounded-t-xl"></div>
   <div class="mt-2 ${PAGE_TOOLBAR}">
+    <div class="basis-full min-w-0">
     <div class="w-full sm:max-w-[294px]"><div id="dvQWrap" class="relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-mute pointer-events-none" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="dvQ" aria-label="Cari depot" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dvQList" autocomplete="off" placeholder="Cari depot" class="w-full h-7 pl-9 pr-9 rounded-lg border border-line bg-field outline-none focus:border-line3 placeholder:text-mute"><ul id="dvQList" role="listbox" class="hidden absolute left-0 right-0 z-20 mt-1 max-h-64 overflow-y-auto p-1 rounded-xl border border-line bg-card shadow-lg text-[13px]"></ul></div></div>
+    </div>
     ${inlineFilter('dvBulan','Bulan')}${inlineFilter('dvTahun','Tahun')}
+    <label class="flex h-7 items-center gap-2 text-[13px] text-soft cursor-pointer"><button type="button" id="dvMix" class="tog off" role="switch" aria-checked="false" aria-label="Tampilkan material _MIX dan _TOTAL"></button>Tampilkan _MIX dan _TOTAL</label>
   </div>
   <div id="dvTabs" class="mt-2">
   <div role="tablist" aria-label="Tampilan" class="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--line))]">

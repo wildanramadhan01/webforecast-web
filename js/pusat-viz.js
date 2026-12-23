@@ -15,7 +15,7 @@ function pusatHTML(p){
   const tab='h-9 px-3 sm:px-4 border-b-2 border-transparent whitespace-nowrap text-mute hover:text-fg aria-selected:border-accent aria-selected:text-fg aria-selected:font-medium';
   return `<section aria-label="Commit Status ${C.t}">
   <div id="psTabs" class="${SEC}">
-    <div class="${PAGE_TOOLBAR}">${kitSearchField('region')}${inlineFilter('psBulan','Bulan')}${inlineFilter('psTahun','Tahun')}</div>
+    <div class="${PAGE_TOOLBAR}"><div class="basis-full min-w-0">${kitSearchField('region')}</div>${inlineFilter('psBulan','Bulan')}${inlineFilter('psTahun','Tahun')}</div>
     <div role="tablist" aria-label="Fungsi" class="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--line))]">${PS_TABS.map((f,i)=>`<button type="button" role="tab" id="psT${i}" aria-controls="psP${i}" aria-selected="${!i}" class="${tab}">${K.esc(f)}</button>`).join('')}</div>
     ${PS_TABS.map((f,i)=>`<div role="tabpanel" id="psP${i}" aria-labelledby="psT${i}" class="pt-2"${i?' hidden':''}></div>`).join('')}
   </div>

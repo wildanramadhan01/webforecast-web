@@ -242,7 +242,6 @@ const PAGES={};
   PAGES[n.id]={...n,trail}
 })})(MENU,[]);
 PAGES.home.trail=[];
-const REQ={'r-acc':['region','fungsi','produk']};
 const DLG={
  'md-mat':{
   add:'Add New Product',title:'Tambah material',ok:'Material tersimpan',
@@ -313,7 +312,6 @@ if (APP_ROLE === 'Region') {
   DLG['in-m3'] = {...DLG['in-m2'], title: 'Upload Data Forecast M+3'};
   DLG['commit-m2'] = {add:'Justifikasi', title:'Commit Material M+2', fields:[['Justifikasi','textarea',1,'justifikasi',{wide:true}]], ok:'Justifikasi tersimpan. Pengiriman commit belum tersedia.', okBtn:'Commit'};
 }
-Object.keys(REQ).forEach(k=>PAGES[k]&&(PAGES[k].req=REQ[k]));
 Object.keys(DLG).forEach(k=>PAGES[k]&&(PAGES[k].dlg=DLG[k]));
 if (APP_ROLE === 'Pusat') {
   PAGES['md-p'].dlg={...DLG['md-pm'],add:'Add Pola Suplai'};

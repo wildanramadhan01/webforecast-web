@@ -115,7 +115,7 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
   btn.setAttribute('aria-haspopup', searchable ? 'dialog' : 'listbox');
   btn.setAttribute('aria-expanded', 'false');
   const label = () => {
-    if (multi && sel.length) return `${sel.length} dipilih`;
+    if (multi && sel.length>1) return `${sel.length} dipilih`;
     const option = opts.find(([value]) => value === sel[0]);
     return option ? option[2] ?? option[1] : btn.dataset.placeholder || 'Pilih';
   };
@@ -149,7 +149,7 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
       const on = sel.includes(v);
       const check = multi ? `<span class="grid place-items-center shrink-0 w-3.5 h-3.5 rounded-[4px] border ${on ? 'bg-accent border-accent text-white' : 'border-line2'}">${on ? KIT_CHECK.replace('w-3.5 h-3.5', 'w-2.5 h-2.5') : ''}</span>`
         : `<span class="w-3.5 shrink-0 text-accent">${on ? KIT_CHECK : ''}</span>`;
-      const text = `<span class="min-w-0 flex-1 truncate">${K.esc(l)}</span>`;
+      const text = `<span class="min-w-0 flex-1 truncate" title="${K.esc(l)}">${K.esc(l)}</span>`;
       return `<button type="button" role="option" aria-selected="${on}" data-i="${i}" class="w-full flex items-center gap-2.5 h-7 pl-2 pr-3 rounded-lg text-left hover:bg-hover focus:bg-hover">${searchable && !multi ? text + check : check + text}</button>`;
     }).join('') || (searchable ? '<p class="px-2 py-2 text-mute">Tidak ada hasil yang cocok.</p>' : '');
     if (query) list.querySelectorAll('[role=option]').forEach(option => kitMark(option, query));
@@ -162,7 +162,7 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
     if (!menu.classList.contains('hidden')) { close(); return; }
     kitAnnouncePopup(menu);
     const r = btn.getBoundingClientRect();
-    const width = Math.max(r.width, 180);
+    const width = Math.min(Math.max(r.width, searchable&&multi?320:180),innerWidth-16);
     Object.assign(menu.style, { top: r.bottom + 4 + 'px', left: Math.max(0, Math.min(r.left, innerWidth - width - 8)) + 'px', minWidth: width + 'px' });
     menu.classList.remove('hidden');
     btn.setAttribute('aria-expanded', 'true');
@@ -186,7 +186,15 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
     const v = opts[+b.dataset.i][0];
     if (multi) sel = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v];
     else { sel = [v]; close(); if (searchInput) btn.focus({preventScroll:true}); }
-    items(); paint(); onChange(sel);
+    items(); paint();
+    if(multi){
+      const focus=searchInput||list.querySelector(`[data-i="${b.dataset.i}"]`);
+      focus?.focus({preventScroll:true});
+    }
+    onChange(sel);
+  });
+  if(!searchInput)menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();btn.focus({preventScroll:true});}
   });
   if (searchInput) {
     searchInput.addEventListener('input', () => { items(); list.scrollTop = 0; });
@@ -215,10 +223,11 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
       if (event.relatedTarget && !menu.contains(event.relatedTarget)) close();
     });
   }
-  document.addEventListener('click', close);
-  document.addEventListener('kit:popover', e => { if (e.detail !== menu) close(); });
-  addEventListener('scroll', e => { if (!menu.contains(e.target)) close(); }, true);
-  return { get: () => sel, set: v => { sel = [...v]; items(); paint(); } };
+  const events=new AbortController();
+  document.addEventListener('click', close,{signal:events.signal});
+  document.addEventListener('kit:popover', e => { if (e.detail !== menu) close(); },{signal:events.signal});
+  addEventListener('scroll', e => { if (!menu.contains(e.target)) close(); },{capture:true,signal:events.signal});
+  return { get: () => sel, set: v => { sel = [...v]; items(); paint(); }, destroy:()=>{events.abort();menu.remove();} };
 }
 // Toast: bottom centre, hides after 2.2s. type = 'success' | 'error' | 'info'
 function kitToast(msg, type = 'success') {
@@ -278,7 +287,7 @@ function kitTablePagination(foot, st, onChange, perOptions = [10, 50, 100]) {
 
 function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100], render, numbered = false, empty = 'Belum ada data.', filterLabel, filterChoices = {}, stickyLeft = 0, columnGroups = [], sumFrom = null, summarize, actions, actionLabel = 'Action', onAction = () => {}, toolbar = null } = {}) {
   const st = { key: null, dir: 0, page: 1, per: perPage };
-  const filt = {}; // column key → selected values (as text)
+  const filt = toolbar?.filterState || {}; // column key → selected values (as text)
   let data = rows, pop = null;
   const resizedWidths = new Map();
   let defaultWidths = [], drag = null;
@@ -369,6 +378,7 @@ function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100],
     const stk = ci => ci < stickyLeft ? ` kit-stk${ci === stickyLeft - 1 ? ' kit-stk-edge' : ''}` : ''; // ci = data column index
     const stkNo = stickyLeft ? ' kit-stk' : '';
     const th = ([k, l, sortable = true, filter = false], ci) => {
+      filter=filter&&!toolbar?.columnFilters;
       const on = filt[k]?.length;
       return `<th scope="col" class="py-2 px-3 text-left font-medium whitespace-nowrap${stk(ci)}"><div class="flex items-center gap-1">${sortable ? `<button type="button" data-sort="${k}" class="inline-flex min-w-0 items-center gap-1 rounded hover:text-fg ${st.key === k && st.dir ? 'text-accent' : ''}"><span class="truncate">${K.esc(l)}</span><span aria-hidden="true" class="shrink-0 text-[11px]">${st.key === k && st.dir === 1 ? '↑' : st.key === k && st.dir === -1 ? '↓' : '↑↓'}</span></button>` : `<span class="truncate">${K.esc(l)}</span>`}${filter ? `<button type="button" data-filter="${k}" aria-expanded="${pop?.dataset.k === k}" aria-label="Filter ${K.esc(l)}${on ? ` (${on} dipilih)` : ''}" title="Filter" class="grid shrink-0 place-items-center w-5 h-5 rounded hover:bg-hover hover:text-fg ${on ? 'text-accent' : ''}">${KIT_FUNNEL}</button>${on ? `<button type="button" data-fclear="${k}" aria-label="Hapus filter ${K.esc(l)}" title="Hapus filter" class="grid shrink-0 place-items-center w-5 h-5 rounded text-red-500 hover:bg-red-500/10">${KIT_X}</button>` : ''}` : ''}</div></th>`;
     };
@@ -499,10 +509,11 @@ function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100],
     if (!st.dir) st.key = null;
     ui();
   });
-  document.addEventListener('click', e => { if (pop && !pop.contains(e.target)) closePop(); });
-  document.addEventListener('kit:popover', e => { if (pop && e.detail !== pop) closePop(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { e.preventDefault(); closePop(); } });
-  addEventListener('scroll', e => { if (pop && !pop.contains(e.target)) closePop(); }, true);
+  const tableEvents=new AbortController();
+  document.addEventListener('click', e => { if (pop && !pop.contains(e.target)) closePop(); },{signal:tableEvents.signal});
+  document.addEventListener('kit:popover', e => { if (pop && e.detail !== pop) closePop(); },{signal:tableEvents.signal});
+  addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { e.preventDefault(); closePop(); } },{signal:tableEvents.signal});
+  addEventListener('scroll', e => { if (pop && !pop.contains(e.target)) closePop(); },{capture:true,signal:tableEvents.signal});
   // footer: info | pages | rows per page
   let foot = box.querySelector('[data-footer]');
   if (!foot) { foot = document.createElement('div'); foot.dataset.footer = ''; (table.closest('.scroll-x, .overflow-x-auto') || table).after(foot); }
@@ -516,11 +527,43 @@ function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100],
     st.page = 1;
     ui();
   };
+  let facetHost=null,facetControls=[];
+  const clearFacets=()=>{
+    facetControls.forEach(control=>control.destroy());
+    facetControls=[];
+    facetHost?.replaceChildren();
+  };
+  const mountFacets=()=>{
+    if(!facetHost)return;
+    clearFacets();
+    cols.filter(([, , ,filter])=>filter).forEach(([key,label])=>{
+      const values=[...new Set([...(filterChoices[key]||[]),...data.flatMap(row=>facetValues(row,key)),...(filt[key]||[])])]
+        .sort((a,b)=>(a==='-')-(b==='-')||a.localeCompare(b,'id',{numeric:true}));
+      if(!values.length)return;
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.placeholder='Semua';
+      facetHost.append(button);
+      facetControls.push(kitDropdown(button,values.map(value=>[value,String(fl(key,value))]),{
+        prefix:label,selected:filt[key]||[],multi:true,searchable:values.length>6||/plant|depot/i.test(label),clearLabel:label,
+        onChange:selection=>{filt[key]=selection;st.page=1;ui();}
+      }));
+    });
+  };
   if (toolbar) {
     let bar = box.querySelector('[data-toolbar]');
     if (!bar) { bar = document.createElement('div'); bar.dataset.toolbar = ''; bar.className = 'flex flex-wrap items-start gap-2 pb-2'; (table.closest('.scroll-x, .overflow-x-auto') || table).before(bar); }
     const what = toolbar.label || 'data';
-    bar.innerHTML = `${toolbar.search !== false && !toolbar.externalSearch ? kitSearchField(what) : ''}${toolbar.date ? '<div data-range></div><p data-range-err role="alert" class="hidden basis-full px-1 text-[12px] text-red-500"></p>' : ''}`;
+    const ownSearch=toolbar.search!==false&&!toolbar.externalSearch;
+    const hasFacets=toolbar.columnFilters&&cols.some(([, , ,filter])=>filter);
+    const ownFilters=hasFacets&&!toolbar.filterContainer;
+    bar.className='grid min-w-0 gap-2 pb-1.5 sm:pb-2';
+    bar.innerHTML = `${ownSearch?`<div data-table-search-row class="flex min-w-0 flex-wrap items-center gap-2">${kitSearchField(what)}</div>`:''}${toolbar.date||ownFilters?`<div data-table-filter-row class="flex min-w-0 flex-wrap items-start gap-2">${toolbar.date?'<div data-range></div><p data-range-err role="alert" class="hidden basis-full px-1 text-[12px] text-red-500"></p>':''}</div>`:''}`;
+    if(hasFacets){
+      facetHost=document.createElement('div');facetHost.dataset.tableFacets='';facetHost.className='contents';
+      (toolbar.filterContainer||bar.querySelector('[data-table-filter-row]')).append(facetHost);
+      mountFacets();
+    }
     const qIn = bar.querySelector('[data-q]');
     if (qIn) { kitSearchClear(qIn); qIn.addEventListener('input', e => setSearch(e.target.value)); }
     if (toolbar.date) {
@@ -529,7 +572,8 @@ function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100],
     }
   }
   ui();
-  return { refresh: ui, setSearch, setRows: r => { data = r; st.page = 1; ui(); }, filters: () => filt };
+  return { refresh: ui, setSearch, setRows: r => { data = r; st.page = 1; mountFacets(); ui(); }, filters: () => filt,
+    destroy:()=>{clearFacets();facetHost?.remove();tableEvents.abort();closePop();} };
 }
 // Dialog helpers: <dialog> with a [data-close] button and a click on the backdrop to close
 function kitDialog(dlg) {
@@ -808,31 +852,35 @@ function kitCalOpen(f) {
 }
 // Date fields display DD/MM/YY and keep full ISO dates for storage and comparisons.
 const KIT_SEG = [[0, 2], [3, 5], [6, 8]], KIT_PH = ['dd', 'mm', 'yy'];
-function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), def = kitIso(), placeholder = 'dd/mm/yy', form = false, onChange = () => {} } = {}) {
+function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), def = kitIso(), fullYear = false, placeholder = fullYear?'dd/mm/yyyy':'dd/mm/yy', form = false, onChange = () => {} } = {}) {
   let val = value;
   let yearHint = Number((value || def || kitIso()).slice(0,4));
   let seg = 0, fresh = true, extErr = false;
-  const p = value ? kitDmyShort(value).split('/') : ['', '', ''];
+  const format=fullYear?kitDmy:kitDmyShort;
+  const segments=fullYear?[[0,2],[3,5],[6,10]]:KIT_SEG;
+  const yearLength=fullYear?4:2;
+  const placeholders=fullYear?['dd','mm','yyyy']:KIT_PH;
+  const p = value ? format(value).split('/') : ['', '', ''];
   el.innerHTML = `<div data-date-box class="ddb cursor-text ${form ? 'w-full !justify-start' : ''}">
     ${prefix ? `<span class="text-mute">${K.esc(prefix)}</span>` : ''}
-    <input type="text" inputmode="numeric" placeholder="${K.esc(placeholder)}" maxlength="8" autocomplete="off" aria-label="${K.esc(label)} (dd/mm/yy)" class="${form ? 'flex-1 min-w-0' : 'w-[70px]'} bg-transparent outline-none text-fg tabular-nums placeholder:text-mute">
+    <input type="text" inputmode="numeric" placeholder="${K.esc(placeholder)}" maxlength="${fullYear?10:8}" autocomplete="off" aria-label="${K.esc(label)} (${fullYear?'dd/mm/yyyy':'dd/mm/yy'})" class="${form ? 'flex-1 min-w-0' : fullYear?'w-[88px]':'w-[70px]'} bg-transparent outline-none text-fg tabular-nums placeholder:text-mute">
     <button type="button" data-x class="kit-date-reset grid place-items-center w-5 h-5 shrink-0 rounded text-mute hover:text-fg" hidden aria-label="Kembalikan ${K.esc(label.toLowerCase())} ke default" title="Kembalikan ke default">${KIT_X.replace('w-3 h-3', 'w-3.5 h-3.5')}</button>
     <button type="button" data-cal class="grid place-items-center w-5 h-5 shrink-0 -mr-1 rounded text-mute hover:text-fg" aria-label="Buka kalender ${K.esc(label.toLowerCase())}" aria-haspopup="dialog" aria-expanded="false">${KIT_CAL_ICON}</button>
   </div>`;
   const box = el.querySelector('[data-date-box]'), input = el.querySelector('input');
   const reset = el.querySelector('[data-x]'), calBtn = el.querySelector('[data-cal]');
-  const text = () => p.every(v => !v) ? '' : p.map((v,i)=>v ? v.padStart(2,'0') : KIT_PH[i]).join('/');
+  const text = () => p.every(v => !v) ? '' : p.map((v,i)=>v ? (i===2&&fullYear?v:v.padStart(2,'0')) : placeholders[i]).join('/');
   const show = (select = false) => {
     input.value = text();
-    reset.hidden = input.value === kitDmyShort(def) && val === def;
+    reset.hidden = input.value === format(def) && val === def;
     box.classList.toggle('!border-red-500', val === null || extErr);
-    if (select && document.activeElement === input && input.value) input.setSelectionRange(...KIT_SEG[seg]);
+    if (select && document.activeElement === input && input.value) input.setSelectionRange(...segments[seg]);
   };
   const commit = () => {
     let next = null;
     if (p.every(part=>!part)) next = '';
-    else if (p[0] && p[1] && p[2].length === 2) {
-      const year = Number(p[2]) + 100 * Math.round((yearHint - Number(p[2])) / 100);
+    else if (p[0] && p[1] && p[2].length === yearLength) {
+      const year = fullYear?Number(p[2]):Number(p[2]) + 100 * Math.round((yearHint - Number(p[2])) / 100);
       next = kitFromDmy(`${p[0].padStart(2,'0')}/${p[1].padStart(2,'0')}/${year}`);
     }
     if (next !== val) {
@@ -846,7 +894,7 @@ function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), de
     set(v, fire) {
       val = v;
       if (v) yearHint = Number(v.slice(0,4));
-      p.splice(0,3,...(v ? kitDmyShort(v).split('/') : ['', '', '']));
+      p.splice(0,3,...(v ? format(v).split('/') : ['', '', '']));
       seg = 0;
       fresh = true;
       show();
@@ -863,7 +911,7 @@ function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), de
     const part = (fresh ? '' : p[seg]) + key;
     p[seg] = part;
     fresh = false;
-    if (part.length === 2 || (seg === 0 && +part > 3) || (seg === 1 && +part > 1)) {
+    if (part.length === (seg===2?yearLength:2) || (seg === 0 && +part > 3) || (seg === 1 && +part > 1)) {
       p[seg] = part.padStart(2,'0');
       seg = Math.min(2,seg+1);
       fresh = true;
@@ -882,7 +930,7 @@ function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), de
   function readDigits(value) {
     const digits = value.replace(/\D/g,'');
     if (digits.length === 8) yearHint = Number(digits.slice(4));
-    p.splice(0,3,digits.slice(0,2),digits.slice(2,4),digits.length === 8 ? digits.slice(6) : digits.slice(4,6));
+    p.splice(0,3,digits.slice(0,2),digits.slice(2,4),fullYear?digits.slice(4,8):digits.length === 8 ? digits.slice(6) : digits.slice(4,6));
     seg = Math.min(2,Math.floor(digits.length/2));
     fresh = true;
     commit(); show(true);
@@ -910,7 +958,7 @@ function kitDateField(el, { label = 'Tanggal', prefix = '', value = kitIso(), de
     if (event.inputType === 'insertText') {
       event.preventDefault();
       if (/^\d$/.test(event.data ?? '')) digit(event.data);
-      else if (/^\d{6,8}$/.test(event.data ?? '')) readDigits(event.data);
+      else if (/^[\d/]+$/.test(event.data??'') && /^\d{6,8}$/.test(event.data.replace(/\//g,''))) readDigits(event.data);
     } else if (event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward') {
       event.preventDefault();
       erase(event.inputType === 'deleteContentBackward');
@@ -937,13 +985,13 @@ function kitDateRange(el, { start = kitIso(), end = start, def = [kitIso(), kitI
   const check = () => {
     const s = a.get(), e = b.get();
     const n = s && e ? Math.round((new Date(e + 'T00:00') - new Date(s + 'T00:00')) / 864e5) + 1 : 0;
-    const msg = s === null || e === null ? 'Tanggal tidak valid. Gunakan format dd/mm/yy.' : !s || !e ? 'Isi tanggal mulai dan sampai.' : s > e ? 'Tanggal sampai tidak boleh sebelum tanggal mulai.' : n > maxDays ? `Rentang maksimal ${maxDays} hari.` : '';
+    const msg = s === null || e === null ? 'Tanggal tidak valid. Gunakan format dd/mm/yyyy.' : !s || !e ? 'Isi tanggal mulai dan sampai.' : s > e ? 'Tanggal sampai tidak boleh sebelum tanggal mulai.' : n > maxDays ? `Rentang maksimal ${maxDays} hari.` : '';
     err.textContent = msg; err.classList.toggle('hidden', !msg);
     a.setError(msg); b.setError(msg);
     onChange({ start: s, end: e, error: msg });
   };
-  const a = kitDateField(el.querySelector('[data-s]'), { label: `${label} mulai`, prefix: 'Mulai', value: start, def: def[0], onChange: check });
-  const b = kitDateField(el.querySelector('[data-e]'), { label: `${label} ${endLabel.toLowerCase()}`, prefix: endLabel, value: end, def: def[1], onChange: check });
+  const a = kitDateField(el.querySelector('[data-s]'), { label: `${label} mulai`, prefix: 'Mulai', value: start, def: def[0], fullYear:true,onChange: check });
+  const b = kitDateField(el.querySelector('[data-e]'), { label: `${label} ${endLabel.toLowerCase()}`, prefix: endLabel, value: end, def: def[1], fullYear:true,onChange: check });
   check(); // validate the starting range too, so a bad default shows right away
   return { get: () => ({ start: a.get(), end: b.get() }), set: (s, e) => { a.set(s); b.set(e); check(); } };
 }

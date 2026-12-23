@@ -17,6 +17,8 @@ table thead{
 .profile-item.text-red-500 svg{color:inherit}
 .profile-popup[hidden]{display:none}
 html{scrollbar-gutter:stable}
+[data-main-filters]:empty,[data-table-filter-row]:empty{display:none}
+[data-table-facets]>.kit-clearable-dropdown{min-width:0;max-width:100%}
 /* sidebar: laci di layar kecil, tetap di kiri mulai 1024px */
 #side{transition:transform .2s cubic-bezier(.22,1,.36,1)}
 @media (max-width:1023.98px){body:not([data-nav=open]) #side{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}}
@@ -88,7 +90,7 @@ body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
 ::view-transition-new(root){z-index:2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .depot-progress-chart{overflow:hidden}
-.depot-progress-chart svg{max-width:760px;margin-inline:auto}
+.depot-progress-chart svg{width:100%;max-width:none}
 .chart-tooltip{position:fixed;z-index:90;min-width:180px;max-width:min(330px,calc(100vw - 16px));padding:10px 12px;background:rgb(var(--card));color:rgb(var(--fg));border:1px solid rgb(var(--line2));border-radius:10px;box-shadow:0 8px 22px rgb(0 0 0/.13);font-size:12px;line-height:1.5;pointer-events:none;opacity:0;visibility:hidden;transform:scale(.97);transition:opacity 100ms ease-out,transform 100ms ease-out,visibility 0s 100ms}
 .chart-tooltip.is-visible{opacity:1;visibility:visible;transform:scale(1);transition:opacity 150ms ease-out,transform 150ms ease-out,visibility 0s}
 .chart-tooltip-title{font-weight:600;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgb(var(--line))}
@@ -103,14 +105,13 @@ body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
 .depot-report-section .depot-progress-layout{margin-bottom:16px}
 .depot-progress-legend{display:flex;flex-wrap:wrap;gap:4px 18px}
 .depot-progress-legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-.depot-progress-legend i{display:inline-block;width:16px;border-top:3px solid}
+.depot-progress-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
 .depot-report-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px}
 .depot-report-search{flex:1 1 210px;max-width:294px;min-width:0}
 .depot-report-filter{flex:0 0 175px;max-width:100%}
 .depot-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 @media(max-width:639px){.depot-report-actions{width:100%;justify-content:flex-end}}
 @media(max-width:639px){.depot-report-section{padding:12px}}
-@media(min-width:1024px){.depot-progress-layout{grid-template-columns:minmax(0,1.75fr) minmax(240px,.8fr)}}
 @media print{
   body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]){
     color-scheme:light!important;background:#fff!important;color:#111!important;
