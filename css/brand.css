@@ -1,0 +1,18 @@
+/* Align the main W body with the cap height of the Geist wordmark. */
+.webforecast-brand{
+  display:inline-flex;
+  align-items:baseline;
+  gap:.15em;
+  color:#142238;
+  font-family:Geist,Inter,ui-sans-serif,system-ui,sans-serif;
+  font-weight:700;
+  line-height:1;
+  white-space:nowrap;
+}
+.dark .webforecast-brand{color:rgb(var(--fg))}
+.webforecast-brand img{
+  display:block;
+  flex:none;
+  width:auto;
+  height:1.02em;
+}

@@ -29,7 +29,7 @@ function forecastLegend(comparison, mapHint = false) {
   const swatch = (color, label) => `<span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-3 h-3 rounded-[4px]" style="background:var(--dv-${color})"></i>${K.esc(label)}</span>`;
   return `<div class="${PANEL} mt-2 px-3 py-2.5">
     <h3 class="text-[13px] font-medium">Keterangan</h3>
-    <p class="mt-0.5 text-[12.5px] text-mute">Warna menunjukkan selisih ${K.esc(comparison)}.${mapHint?' Pilih depot di tab Map untuk melihat angkanya.':''} Data contoh.</p>
+    <p class="mt-0.5 text-[12.5px] text-mute">Warna menunjukkan selisih ${K.esc(comparison)}.${mapHint?' Pilih depot di tab Map untuk melihat angkanya.':''}</p>
     <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-mute">${DV_BINS.map(([color,label])=>swatch(color,label)).join('')}<span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-3 h-3 rounded-[4px] border border-dashed border-line3"></i>Kosong</span></div>
   </div>`;
 }

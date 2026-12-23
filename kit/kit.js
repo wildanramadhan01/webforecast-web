@@ -105,8 +105,8 @@ function kitDropdown(btn, opts, { multi = false, selected = [], icon = '', prefi
     clear = document.createElement('button');
     clear.type = 'button';
     clear.className = 'kit-dropdown-clear';
-    clear.setAttribute('aria-label', resetValue === undefined ? 'Hapus pilihan ' + clearLabel : 'Kembalikan ' + clearLabel + ' ke periode saat ini');
-    clear.title = resetValue === undefined ? 'Hapus pilihan' : 'Kembalikan ke periode saat ini';
+    clear.setAttribute('aria-label', resetValue === undefined ? 'Hapus pilihan ' + clearLabel : 'Kembalikan ' + clearLabel + ' ke ' + resetValue);
+    clear.title = resetValue === undefined ? 'Hapus pilihan' : 'Kembalikan ke ' + resetValue;
     clear.innerHTML = KIT_X;
     frame.append(clear);
     clear.onclick = () => { sel = resetValue === undefined ? [] : [resetValue]; items(); paint(); btn.focus(); onChange(sel); };

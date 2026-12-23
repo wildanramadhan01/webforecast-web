@@ -66,10 +66,19 @@ dialog:has([data-mapping-form]){max-width:760px}
 #nav nav,dialog,[role=listbox]{overscroll-behavior:contain}
 body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
 #workspace{transition:padding-left .2s ease}
+.rail-tooltip{position:fixed;z-index:60;display:flex;align-items:center;padding-inline:10px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#111827;box-shadow:0 2px 8px #0002;font-size:13px;white-space:nowrap;pointer-events:none}
+.rail-tooltip[hidden]{display:none}
 @media(min-width:1024px){
-  .nav-collapsed #side{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
-  .nav-collapsed #workspace{padding-left:0}
-  .nav-collapsed #expandNav{display:grid}
+  :root.nav-collapsed{--nav-w:56px}
+  #side{transition:width .2s ease}
+  #side.kit-rail .side-heading,#side.kit-rail [data-jump],#side.kit-rail #roleSwitch{justify-content:center;padding-inline:0}
+  #side.kit-rail [data-jump]{background:rgb(var(--field))}
+  #side.kit-rail #nav nav{padding-inline:10px;scrollbar-width:none}
+  #side.kit-rail #nav :is(a,[data-parent]){height:28px;border-radius:8px}
+  #side.kit-rail #nav [data-nav-icon]{background:transparent;color:inherit}
+  #side.kit-rail #nav [data-nav-icon] svg{width:15px;height:15px}
+  #side.kit-rail #nav [data-g]+[data-g]{position:relative;margin-top:10px;padding-top:10px;border-top:0}
+  #side.kit-rail #nav [data-g]+[data-g]::before{content:"";position:absolute;top:0;left:50%;width:16px;border-top:1px solid rgb(var(--line2));transform:translateX(-50%)}
 }
 @media(hover:hover){
   #side:not(:hover) nav{scrollbar-color:transparent transparent}
@@ -78,6 +87,33 @@ body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
 ::view-transition-old(root){z-index:1}
 ::view-transition-new(root){z-index:2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.depot-progress-chart{overflow:hidden}
+.depot-progress-chart svg{max-width:760px;margin-inline:auto}
+.depot-report-section{padding:16px}
+.depot-report-section .depot-progress-layout{margin-bottom:16px}
+.depot-progress-legend{display:flex;flex-wrap:wrap;gap:4px 18px}
+.depot-progress-legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.depot-progress-legend i{display:inline-block;width:16px;border-top:3px solid}
+.depot-report-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px}
+.depot-report-search{flex:1 1 210px;max-width:294px;min-width:0}
+.depot-report-filter{flex:0 0 175px;max-width:100%}
+.depot-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+@media(max-width:639px){.depot-report-actions{width:100%;justify-content:flex-end}}
+@media(max-width:639px){.depot-report-section{padding:12px}}
+@media(min-width:1024px){.depot-progress-layout{grid-template-columns:minmax(0,1.75fr) minmax(240px,.8fr)}}
+@media print{
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]){
+    color-scheme:light!important;background:#fff!important;color:#111!important;
+    --card:255 255 255;--bg:255 255 255;--fg:24 24 27;--raise:244 244 246;
+    --line:228 228 231;--line2:212 212 216;--menu-icon-bg:#eee;
+  }
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) :is(#side,#scrim,#workspace>header,#palette,[data-report-action],[data-toolbar],[data-footer]){display:none!important}
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) #workspace{padding-left:0!important}
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) #content{max-width:none!important;margin:0!important;padding:0!important}
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) :is([data-progress-viz],.depot-report-toolbar){display:none!important}
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) .scroll-x{overflow:visible!important}
+  body[data-role="Region"]:is([data-page="pf-reg"],[data-page="pf-dep"]) [data-table] table{width:100%!important}
+}
 #dvTiles>div{flex:1;min-width:192px;border:0;border-bottom:2px solid rgb(var(--line));border-radius:0;background:transparent}
 #dvTiles>div:last-child{background:rgb(var(--active))}
 #dvTiles>div>div:nth-child(2){font-weight:500}

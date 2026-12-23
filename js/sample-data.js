@@ -39,7 +39,7 @@ const EDIT_I=ico('M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'),DEL_I=i
 /* tableHTML hanya menaruh penanda; MutationObserver di bawah memasang kitTable setiap kali penanda masuk ke #content */
 const WT={},WT_ON=new WeakSet(),tableSearch=new WeakMap();let wtN=0;
 function applyPageTableSearch(table) {
-  const search = content.querySelector('[data-page-toolbar] [data-q]');
+  const search = content.querySelector('[data-page-toolbar] [data-q], #progress-search [data-q]');
   if (search) tableSearch.get(table)?.(search.value, FV.qb);
 }
 // extra = HTML tambahan di ujung kanan toolbar (sejajar kotak cari), mis. tombol unduh
@@ -164,7 +164,7 @@ function depotMaterialTable({bulan, tahun, fungsi}) {
     },
     actions: () => [{key:'detail', label:'Lihat detail', icon:ico('M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6')}],
     onAction: (_, row) => openDepotMaterialDetail(row),
-    empty: 'Belum ada data contoh material untuk pilihan ini.'
+    empty: 'Belum ada data material untuk pilihan ini.'
   });
 }
 function activityLogTable() {
@@ -222,7 +222,7 @@ function mountTable(el){
       return [c.key,c.l,true,true];
     }
     const count=new Set(data.map(row=>row[c.key])).size;
-    return [c.key,c.l,true,!['n','p','decimal','delta','datetime','materials'].includes(c.k)&&count>1&&count<=12];
+    return [c.key,c.l,true,!['n','p','percent','decimal','delta','datetime','materials'].includes(c.k)&&count>1&&count<=12];
   });
   const kind=Object.fromEntries(dc.map(c=>[c.key,c.k]));
   const render=(row,k)=>{const v=row[k];
@@ -244,6 +244,7 @@ function mountTable(el){
     if(kind[k]==='dateShort')return kitDmyShort(v);
     if(kind[k]==='logDate')return v.split('-').reverse().join('-');
     if(kind[k]==='decimal')return v==null?'–':forecastNumber.format(v);
+    if(kind[k]==='percent')return v==null?'–':forecastNumber.format(v)+'%';
     if(kind[k]==='delta'){
       if(v==null)return '–';
       const amount = Math.round(v * 100) / 100;
@@ -383,10 +384,10 @@ function monthlyForecastTable(config, month, year, region) {
   if (!month || !year || !region) {
     return EMPTY('Pilih periode dan region', `Isi Bulan, Tahun, dan Region untuk melihat forecast ${config.period}.`);
   }
-  const metrics = [[`Value ${config.baseline}`,'decimal'], [`Value ${config.forecast}`,'decimal'], ['Selisih','delta']];
+  const metrics = config.single ? [[`Value ${config.forecast}`,'decimal']] : [[`Value ${config.baseline}`,'decimal'],[`Value ${config.forecast}`,'decimal'],['Selisih','delta']];
   const cols = [...DEPOT_COLUMNS, ...MAT41.flatMap(() => metrics)];
   const columnGroups = [['', DEPOT_COLUMNS.length], ...MAT41.map(material => [monthlyMaterialLabel(material), metrics.length])];
-  const rows = monthlyForecastRows(month, year, region);
+  const rows = monthlyForecastRows(month, year, region).map(row => config.single ? [...row.slice(0, DEPOT_COLUMNS.length), ...row.slice(DEPOT_COLUMNS.length).filter((_, i) => i % 3 === 1)] : row);
   return tableHTML(cols, [month,year,region].join('|'), 10, '', {
     rows, stickyLeft: DEPOT_COLUMNS.length, columnGroups, sumFrom: DEPOT_COLUMNS.length, search:['c0','c1','c2']
   });
@@ -448,11 +449,11 @@ function lineChart(seed,w=640,h=240){
     return `C${mid} ${Y(a[i-1])} ${mid} ${Y(v)} ${X(i)} ${Y(v)}`;
   }).join(' ');
   const mon=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-  return `<svg class="w-full h-auto" viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik forecast dan realisasi per bulan (data contoh)">
+  return `<svg class="w-full h-auto" viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik forecast dan realisasi per bulan">
    ${[0,1,2,3].map(i=>`<line x1="${p}" x2="${w-p}" y1="${p+i*(h-p*2)/3}" y2="${p+i*(h-p*2)/3}" stroke-dasharray="4 4" stroke="rgb(var(--line))"/>`).join('')}
    ${mon.map((m,i)=>i%2?"":`<text x="${X(i)}" y="${h-8}" font-size="11" text-anchor="middle" fill="rgb(var(--mute))">${m}</text>`).join('')}
    <path d="${path(fc)}" fill="none" stroke="rgb(var(--accent))" stroke-width="2" stroke-linecap="round"/>
    <path d="${path(rl)}" fill="none" stroke="rgba(59,125,221,.7)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4"/>
 </svg>
-   <div class="mt-2 flex gap-4 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 border-t-2 border-dotted border-blue-500 !h-0"></i>Realisasi</span></div>`;
+   <div class="mt-2 flex gap-4 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-4 h-0 border-t-2 border-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 border-t-2 border-dotted border-blue-500 !h-0"></i>Realisasi</span></div>`;
 }

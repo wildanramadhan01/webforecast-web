@@ -164,6 +164,10 @@ const C={ // kolom tabel per jenis data
  logv:[['ID','t'],['OT','t'],['Fungsi','t'],['Plant','t'],['Material Name','t'],['Value Old','decimal'],['Value New','decimal'],['Periode','t'],['Updated By','t'],['Updated On','datetime'],['Notes','t']]
 };
 /* tipe halaman: table | chart | upload | settings | doc */
+const APP_ROLE = (() => {
+  try { return localStorage.getItem('forecastRole') === 'Region' ? 'Region' : 'Pusat'; }
+  catch { return 'Pusat'; }
+})();
 const MENU=[
  {id:'home',t:'Beranda',i:'home',type:'home'},
  {g:'Commit',items:[
@@ -203,12 +207,41 @@ const MENU=[
     {id:'pf-dep',t:'Depot',message:'Tampilan di web nya gada kontennya dan error.'}]},
   {t:'Rekap Realisasi',i:'bars',sub:[
     {id:'rr-reg',t:'Region',f:['bulan','tahun','fungsi'],recap:'Realisasi',recapLevel:'Region'},
-    {id:'rr-dep',t:'Depot',recapLevel:'Depot',message:'Tampilan di web nya gada kontennya dan error.'}]}]},
+    {id:'rr-dep',t:'Depot',f:['bulan','tahun','region','fungsi'],recap:'Realisasi',recapLevel:'Depot'}]}]},
  {g:'Bantuan & Audit',items:[
   {id:'help',t:'User Manual WFS',i:'book',type:'doc',d:'Panduan pengguna (PDF).'},
   {id:'log',t:'Log Activity',i:'list',c:'log',d:'Catatan aktivitas pengguna.'},
   {id:'logv',t:'Log Activity Forecast Value',f:['bulan','tahun'],c:'logv',liveTable:true,d:'Riwayat perubahan nilai forecast.'}]}
 ];
+if (APP_ROLE === 'Region') {
+  // Konfigurasi prototipe role Region; semua data dan aksi tetap simulasi.
+  MONTHLY_REGIONS.shift();
+  MONTHLY_INPUTS.forecastM2.baseline = 'Forecast M3';
+  MONTHLY_INPUTS.forecastM3 = {period:'M+3', forecast:'Forecast M3', single:true};
+  const regionCommit = MENU.find(g => g.g === 'Commit');
+  regionCommit.items = regionCommit.items.filter(p => p.id !== 'commit-m1');
+  Object.assign(regionCommit.items.find(p => p.id === 'commit-m2'), {f:['bulan','tahun','region'], hdr:1, c:'forecastM2', liveTable:true, d:'Tinjau forecast M+3 dan M+2 per depot sebelum commit.'});
+  MENU.splice(MENU.findIndex(g => g.g === 'Forecast Data'), 1);
+  const regionMaintain = MENU.find(g => g.g === 'Maintain Data');
+  const regionInputs = regionMaintain.items.find(p => p.t === 'Input Revisi Forecast');
+  const regionM2 = regionInputs.sub.find(p => p.id === 'in-m2');
+  regionM2.d = 'Revisi forecast M+2 Region berdasarkan M+3.';
+  regionInputs.t = 'Input Revisi Forecast Summary';
+  regionInputs.sub = [{id:'in-m3',t:'Input M+3',f:['bulan','tahun','region'],hdr:1,dl:'Download Template Excel',exp:'Export to Excel',c:'forecastM3',liveTable:true,d:'Input forecast M+3 Region.'}, regionM2];
+  regionMaintain.items = regionMaintain.items.filter(p => p === regionInputs || ['md-mat','md-work'].includes(p.id));
+  const reportPages = MENU.find(g => g.g === 'Report').items.flatMap(p => p.sub || [p]);
+  for (const report of [
+    {id:'r-chart',t:'See Realization Chart',f:['bulan','tahun','region','fungsi'],report:true},
+    {id:'r-cmp',t:'Accuracy Comparison',f:['bulan','tahun','region','fungsi','produk'],report:true},
+    {id:'r-sup',t:'Pola Suplai',f:['bulan','tahun','region'],report:true},
+    {id:'pf-reg',t:'Region',report:true,sampleOnly:true},
+    {id:'pf-dep',t:'Depot',report:true,sampleOnly:true}
+  ]) {
+    const page = reportPages.find(p => p.id === report.id);
+    delete page.message;
+    Object.assign(page, report);
+  }
+}
 const ICON={home:'M3 11l9-8 9 8M5 10v10h14V10',check:'M4 12l5 5L20 6',edit:'M4 20h4L19 9l-4-4L4 16v4z',table:'M3 5h18v14H3zM3 10h18M9 5v14',bars:'M5 20V10M12 20V4M19 20v-7',book:'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',file:'M7 3h7l5 5v13H7zM14 3v5h5',dot:'M12 12h.01'};
 const svg=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" aria-hidden="true"><path d="M6 9l6 6 6-6" vector-effect="non-scaling-stroke"/></svg>';
@@ -272,7 +305,7 @@ const DLG={
    ['Fungsi','select',1,'fungsi',{initial:'Retail',locked:true}],
    ['File Excel','file',1,null,{wide:true}]
   ],
-  ok:'Simulasi upload data forecast selesai',okBtn:'Upload'
+  ok:'File dipilih. Pengiriman belum tersedia.',okBtn:'Upload'
  },
  'in-m2':{
   add:'Upload Data Forecast',title:'Upload Data Forecast',columns:2,compactFile:true,usePageFilters:true,
@@ -283,14 +316,20 @@ const DLG={
    ['File Excel','file',1,null,{wide:true}],
    ['Justifikasi','textarea',0,'justifikasi',{wide:true}]
   ],
-  ok:'Simulasi upload data forecast selesai',okBtn:'Upload'
+  ok:'File dipilih. Pengiriman belum tersedia.',okBtn:'Upload'
  },
  'md-map':{add:'Add Mapping',title:'Mapping Plant Function Material'}
 };
+if (APP_ROLE === 'Region') {
+  DLG['in-m3'] = {...DLG['in-m2'], title: 'Upload Data Forecast M+3'};
+  DLG['commit-m2'] = {add:'Justifikasi', title:'Commit Material M+2', fields:[['Justifikasi','textarea',1,'justifikasi',{wide:true}]], ok:'Justifikasi tersimpan. Pengiriman commit belum tersedia.', okBtn:'Commit'};
+}
 Object.keys(REQ).forEach(k=>PAGES[k]&&(PAGES[k].req=REQ[k]));
 Object.keys(DLG).forEach(k=>PAGES[k]&&(PAGES[k].dlg=DLG[k]));
-PAGES['md-p'].dlg={...DLG['md-pm'],add:'Add Pola Suplai'};
-['md-dep','md-pm','md-p'].forEach(k=>PAGES[k].del=1);
+if (APP_ROLE === 'Pusat') {
+  PAGES['md-p'].dlg={...DLG['md-pm'],add:'Add Pola Suplai'};
+  ['md-dep','md-pm','md-p'].forEach(k=>PAGES[k].del=1);
+}
 const COUNT=Object.keys(PAGES).length;
 /* Kelompok material di tabel Commit Material M+1 (ComPOT.aspx): 41 kelompok, tiap kelompok punya Value Forecast M2, Value Forecast M1, SELISIH.
    Arti akhiran _MIX dan _TOTAL belum dikonfirmasi (dugaan: campuran / total dari material induk). */
@@ -299,4 +338,6 @@ const MAT41=['PREMIUM','PREMIUM_MIX','PREMIUM_TOTAL','KEROSINE','KEROSINE_MIX','
  'BIOFAME-NPSO','BIOFAME-NPSO_MIX','BIOFAME-NPSO_TOTAL','PERTAMAX TURBO','PERTAMAX TURBO_MIX','PERTAMAX TURBO_TOTAL','BIOSOLAR-B30',
  'PDEX50PPM','PDEX50PPM_MIX','PDEX50PPM_TOTAL','AVTUR','AVTUR_MIX','AVTUR_TOTAL','AVGAS','MFO 380','PERTALITE','DEXLITE','BIOSOLAR-B35',
  'PERTAMAX GREEN','BIOSOLAR-B40','BIOSOLAR B40-NPSO'];
-PAGES['commit-m1'].viz='depot';PAGES['commit-m2'].viz='depot';
+if (APP_ROLE === 'Pusat') {
+  PAGES['commit-m1'].viz='depot';PAGES['commit-m2'].viz='depot';
+}

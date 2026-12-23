@@ -29,7 +29,8 @@ function ddOpts(p,k){
     return [[...new Set([...years,CURRENT_PERIOD.tahun])],period.tahun];
   }
   if(k==='from'||k==='to'){
-    const years=[...new Set([OPT.tahun.at(-1),CURRENT_PERIOD.tahun])];
+    const years=p.id?.startsWith('pf-') ? [...new Set(['2015',...OPT.tahun,CURRENT_PERIOD.tahun])]
+      : p.report ? [...new Set([...OPT.tahun,CURRENT_PERIOD.tahun])] : [...new Set([OPT.tahun.at(-1),CURRENT_PERIOD.tahun])];
     return [years.flatMap(year=>OPT.bulan.map(month=>`${month} ${year}`)),CURRENT_PERIOD[k]];
   }
   if(k==='qb')return [p.search,p.search[0]];
@@ -50,7 +51,7 @@ function filtersHTML(p) {
   const keys = [...(p.f || []), ...(p.range ? ['from', 'to'] : []), ...(p.search ? ['qb'] : [])];
   const searchField = hasTableToolbar(p) || p.recap ? kitSearchField(p.t) : '';
   const exportButton = ['M+3', 'M+1', 'OT'].includes(p.recap) ? recapExportButton('all', 'Export All Data to Excel')
-    : p.exp ? `<button type="button" class="${BTN.secondary} ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" data-toast="Contoh: ${p.exp} tidak mengunduh file di prototipe">${ico(EXPORT_ICO)}${p.exp}</button>` : '';
+    : p.exp ? `<button type="button" class="${BTN.secondary} ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" data-toast="File ekspor belum tersedia.">${ico(EXPORT_ICO)}${p.exp}</button>` : '';
   const separateSearchRow = p.c === 'daily';
   const search = separateSearchRow
     ? `<div class="flex basis-full min-w-0 items-center gap-2">${searchField}${exportButton}</div>`
@@ -87,6 +88,7 @@ function mountFilters(p) {
         FV[key] = values[0] ?? '';
         setErr(field, '');
         syncReq();
+        if (p.report) resetReport();
         if (p.liveTable) renderLiveTable(p);
         else if (key === 'qb') applySearch();
         content.querySelector('#recap-tables')?.dispatchEvent(new Event('recap-filter-change'));
@@ -97,6 +99,7 @@ function mountFilters(p) {
   else if (p.recap) mountRecap(p, search);
   if (p.liveTable) renderLiveTable(p);
 }
+function actualSalesTable(month, year, region, fungsi) { const m = OPT.bulan.indexOf(month); if (m < 0 || !year || !region || !fungsi) return EMPTY('Pilih filter', 'Isi Bulan, Tahun, Region, dan Fungsi untuk melihat data.'); const days = new Date(Number(year), m + 1, 0).getDate(); const funcs = OPT.fungsi.includes(fungsi) ? [fungsi] : OPT.fungsi; const rows = OPT.region.flatMap((name, index) => OPT.region.includes(region) && name !== region ? [] : funcs.flatMap(func => Array.from({ length: 37 }, (_, i) => { const random = rng([year, month, name, func, i].join('|')); const date = `${String(i % days + 1).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${year}`; return [date, func, `Depot Contoh ${index + 1}.${String(i % 10 + 1).padStart(2, '0')}`, OPT.produk[i % OPT.produk.length], Math.round(200 + random() * 9800)]; }))); return tableHTML(C.sales, [month, year, region, fungsi].join('|'), 10, '', { rows }); }
 function renderLiveTable(p) {
   const out = document.getElementById('out');
   if (p.id === 'r-chk') {
@@ -114,6 +117,7 @@ function renderLiveTable(p) {
     });
     return;
   }
+  if(p.id==='fd-actual'){out.innerHTML=actualSalesTable(FV.bulan,FV.tahun,FV.region,FV.fungsi);return;}
   if (p.c === 'daily') {
     out.innerHTML = dailyForecastTable(FV.bulan, FV.tahun, FV.produk, FV.region, FV.fungsi);
     return;
@@ -141,7 +145,7 @@ function renderLiveTable(p) {
 }
 function actionsHTML(p){
   if(p.hdr||p.liveTable||p.id==='log')return ''; // tanpa bar aksi untuk tabel yang langsung memperbarui hasil
-  const sec=(p.a||[]).filter(a=>a!==p.pri&&!(p.dlg&&a===p.dlg.add)).map(a=>`<button class="${BTN.secondary}" type="button" data-toast="Contoh: “${a}” tidak mengirim data di prototipe">${a}</button>`).join('');
+  const sec=(p.a||[]).filter(a=>a!==p.pri&&!(p.dlg&&a===p.dlg.add)).map(a=>`<button class="${BTN.secondary}" type="button" data-toast="Aksi ${a} belum tersedia.">${a}</button>`).join('');
   const pri=p.pri?p.pri:(p.c||p.type==='chart'?'Tampilkan Data':null);
   const need=(p.req||[]).length;
   const addB=p.dlg?`<button class="${BTN.secondary} inline-flex items-center gap-1.5" type="button" data-add="1">${ico('M12 5v14M5 12h14')}${p.dlg.add}</button>`:'';
@@ -150,9 +154,9 @@ function actionsHTML(p){
 const DL_ICO='M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4';
 const EXPORT_ICO='M11 21H5V3h8l4 4v3M13 3v5h4M11 16h10m-3-3 3 3-3 3';
 const UPLOAD_ICO='M12 15V3m-4 4 4-4 4 4M4 16v4h16v-4';
-const pageTitle = p => p.recapLevel ? `Rekap Realisasi : ${p.recapLevel}` : p.t;
+const pageTitle = p => p.recapLevel ? `Rekap Realisasi : ${p.recapLevel}` : p.report && p.id?.startsWith('pf-') ? `Rekap Progress Forecast Accuracy : ${p.t}` : p.t;
 function head(p){
-  const dl=p.dl?`<button class="${BTN.secondary} inline-flex items-center gap-2" data-toast="Contoh: ${p.dl} tidak mengunduh file di prototipe">${ico(DL_ICO)}${p.dl}</button>`:'';
+  const dl=p.dl?`<button class="${BTN.secondary} inline-flex items-center gap-2" data-toast="Template belum tersedia.">${ico(DL_ICO)}${p.dl}</button>`:'';
   const supplyDefault=p.id==='md-p'? `<button type="button" class="${BTN.secondary} inline-flex items-center gap-2" data-supply-default>${pageIcon(PAGES['md-pm'])}Pola Supply Default</button>`:'';
   const actions=p.hdr?dl+supplyDefault+`<button class="${BTN.primary} inline-flex items-center gap-2" data-add="1">${ico(p.dlg.okBtn==='Upload'?UPLOAD_ICO:'M12 5v14M5 12h14')}${p.dlg.add}</button>`:'';
   return `<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -163,6 +167,181 @@ function head(p){
   </div>`;
 }
 const EMPTY=(b,t)=>`<div class="${PANEL} py-12 px-4 text-center"><p class="font-medium">${b}</p><p class="mt-1 text-mute">${t}</p></div>`;
+let reportResult = null;
+const PROGRESS_SAMPLE = {
+  'pf-reg': {fungsi:'Retail', produk:'PERTALITE'},
+  'pf-dep': {region:'Ex UPMS 2', fungsi:'Retail', produk:'PERTALITE'}
+};
+const PROGRESS_VIEW={year:'2015',month:'Semua bulan',selected:'',query:''};
+const reportMonths = () => {
+  const first = Number(FV.from?.split(' ')[1]) * 12 + OPT.bulan.indexOf(FV.from?.split(' ')[0]);
+  const last = Number(FV.to?.split(' ')[1]) * 12 + OPT.bulan.indexOf(FV.to?.split(' ')[0]);
+  if (!FV.from || !FV.to || first > last) return [];
+  return Array.from({length:last-first+1},(_,i)=>{
+    const value=first+i;
+    return `${OPT.bulan[value%12]} ${Math.floor(value/12)}`;
+  });
+};
+function resetReport() {
+  reportResult=null;
+  const out=document.getElementById('out');
+  if(out)out.innerHTML=EMPTY('Belum ada hasil','Pilih filter, lalu klik Tampilkan Data.');
+  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=true);
+}
+function reportData(p) {
+  const sample=p.sampleOnly?PROGRESS_SAMPLE[p.id]:null;
+  const regions=sample?.region?[sample.region]:OPT.region.includes(FV.region)?[FV.region]:OPT.region;
+  const products=sample?[sample.produk]:OPT.produk.includes(FV.produk)?[FV.produk]:OPT.produk;
+  const periods=sample ? OPT.bulan.map(month=>`${month} ${PROGRESS_VIEW.year}`)
+    :p.range?reportMonths():[`${FV.bulan} ${FV.tahun}`];
+  const fungsi=sample?.fungsi??FV.fungsi;
+  const number=(...parts)=>Math.round(200+rng(parts.join('|'))()*1800);
+  const depots=regions.flatMap(region=>Array.from({length:sample?10:3},(_,i)=>[region,`Depot Contoh ${OPT.region.indexOf(region)+1}.${String(i+1).padStart(2,'0')}`]));
+  const forecast=(period,region,depot,product)=>number('forecast',period,region,depot,fungsi,product);
+  const actual=(period,region,depot,product)=>Math.round(forecast(period,region,depot,product)*(0.9+rng(['actual',period,region,depot,fungsi,product].join('|'))()*.2));
+  const totals=(period,places)=>places.reduce(([planned,done],[region,depot])=>{
+    for(const product of products){planned+=forecast(period,region,depot,product);done+=actual(period,region,depot,product)}
+    return [planned,done];
+  },[0,0]);
+  if(p.id==='r-cmp')return {
+    columns:[['Region','t'],['Depot','t'],['Forecast Summary (KL)','n'],['Actual (KL)','n'],['Selisih (KL)','decimal'],['Accuracy (%)','decimal']],
+    rows:depots.map(([region,depot])=>{
+      const [planned,done]=totals(periods[0],[[region,depot]]);
+      return [region,depot,planned,done,done-planned,Math.round(Math.max(0,100-Math.abs(done-planned)/planned*100)*10)/10];
+    })};
+  if(p.id==='r-sup')return {
+    columns:[['Region','t'],['Plant','t'],['Produk','t'],['Suplai (KL)','n']],
+    rows:regions.flatMap((region,index)=>products.flatMap(product=>Array.from({length:3},(_,i)=>
+      [region,`Plant Contoh ${index+1}.${String(i+1).padStart(2,'0')}`,product,number('supply',periods[0],region,product,i)])))};
+  const depot=p.id!=='pf-reg';
+  const names=depot?depots:regions.map(region=>[region,region]);
+  const monthLabel=period=>{
+    const [month,year]=period.split(' ');
+    return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][OPT.bulan.indexOf(month)]}-${year}`;
+  };
+  return {
+    columns:[[depot?'PlantName':'KetRegion','t'],...periods.map(period=>[monthLabel(period),'percent'])],
+    rows:names.map(([region,name])=>[name,...periods.map(period=>{
+      const places=depot?[[region,name]]:depots.filter(([place])=>place===region);
+      const [planned,done]=totals(period,places);
+      return Math.round(Math.max(0,100-Math.abs(done-planned)/planned*100)*10)/10;
+    })])};
+}
+function showReport(p) {
+  const out=document.getElementById('out');
+  if([...(p.f||[]),...(p.range?['from','to']:[])].some(key=>!FV[key])){
+    out.innerHTML=EMPTY('Filter belum lengkap','Isi semua filter untuk menampilkan data.');
+    return;
+  }
+  if(p.range && !reportMonths().length){
+    out.innerHTML=EMPTY('Rentang periode tidak valid','Periode Mulai harus sebelum atau sama dengan Sampai.');
+    return;
+  }
+  if(p.id==='r-chart'){
+    out.innerHTML=`<div class="${PANEL} p-4">${lineChart(['report',...p.f.map(key=>FV[key])].join('|'))}</div>`;
+    return;
+  }
+  reportResult=reportData(p);
+  out.innerHTML=tableHTML(reportResult.columns,p.id,10,'',{rows:reportResult.rows,empty:'Tidak ada data untuk filter ini.'});
+  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=false);
+}
+const progressLabel = p => p.id === 'pf-reg' ? 'Region' : 'Depot';
+function progressVisibleData(p) {
+  const full=reportData(p);
+  full.rows=full.rows.filter(([name])=>
+    (!PROGRESS_VIEW.selected || name===PROGRESS_VIEW.selected) &&
+    name.toLocaleLowerCase('id').includes(PROGRESS_VIEW.query));
+  const index=OPT.bulan.indexOf(PROGRESS_VIEW.month)+1;
+  const visible=index?{
+    columns:[full.columns[0],full.columns[index]],
+    rows:full.rows.map(row=>[row[0],row[index]])
+  }:full;
+  return {full,visible};
+}
+function progressVizHTML(p, {columns,rows}) {
+  const label = progressLabel(p).toLowerCase();
+  if(!rows.length)return EMPTY(progressLabel(p) + ' tidak ditemukan','Coba kata pencarian lain.');
+  const chartRows=rows.slice(0,4);
+  const months=columns.slice(1).map(([label])=>label);
+  const colors=['rgb(var(--accent))','#10b981','#f59e0b','#a855f7'];
+  const x=index=>54+index*490/(months.length-1);
+  const y=value=>178-(value-85)*9;
+  const selected=OPT.bulan.indexOf(PROGRESS_VIEW.month)+1 || months.length;
+  const latest=chartRows.map(row=>row[selected]);
+  const average=index=>chartRows.reduce((sum,row)=>sum+row[index],0)/chartRows.length;
+  const current=average(selected);
+  const change=current-average(1);
+  const best=chartRows[latest.indexOf(Math.max(...latest))];
+  const metric=(label,value,detail)=>`<div class="${PANEL} min-w-0 p-3.5"><p class="text-[12px] text-mute">${label}</p><p class="mt-1.5 text-[20px] font-medium tabular-nums">${value}</p><p class="mt-1 text-[12px] text-dim">${detail}</p></div>`;
+  return `<section data-progress-viz class="depot-progress-layout mb-3 grid gap-3" aria-label="Ringkasan visual akurasi ${label}">
+    <div class="${PANEL} depot-progress-chart min-w-0 p-3.5 sm:p-4">
+      <h2 class="text-[14px] font-medium">Tren akurasi per ${label}</h2>
+      <svg class="mt-3 block h-auto w-full" viewBox="0 0 580 210" role="img" aria-label="Tren akurasi ${chartRows.length} ${label} sepanjang ${PROGRESS_VIEW.year}">
+        ${PROGRESS_VIEW.month==='Semua bulan'?'':`<rect x="${x(selected-1)-17}" y="37" width="34" height="146" rx="6" fill="rgb(var(--accent))" opacity=".08"/>`}
+        ${[85,90,95,100].map(tick=>`<line x1="54" x2="550" y1="${y(tick)}" y2="${y(tick)}" stroke="rgb(var(--line2))" stroke-dasharray="3 5"/><text x="42" y="${y(tick)+4}" text-anchor="end" font-size="11" fill="rgb(var(--mute))">${tick}%</text>`).join('')}
+        ${months.map((month,index)=>[0,3,6,9,11].includes(index)?`<text x="${x(index)}" y="202" text-anchor="middle" font-size="11" fill="rgb(var(--mute))">${month.slice(0,3)}</text>`:'').join('')}
+        ${chartRows.map((row,index)=>`<polyline points="${row.slice(1).map((value,month)=>`${x(month)},${y(value)}`).join(' ')}" fill="none" stroke="${colors[index]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${row.slice(1).map((value,month)=>`<circle cx="${x(month)}" cy="${y(value)}" r="4" fill="rgb(var(--card))" stroke="${colors[index]}" stroke-width="2.5"><title>${K.esc(row[0])}: ${forecastNumber.format(value)}% pada ${months[month]}</title></circle>`).join('')}`).join('')}
+      </svg>
+      <div class="depot-progress-legend mt-2 text-[12px] text-soft">${chartRows.map((row,index)=>`<span><i aria-hidden="true" style="border-color:${colors[index]}"></i>${K.esc(row[0])}</span>`).join('')}</div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+      ${metric(`Rata-rata ${months[selected-1]}`,`${forecastNumber.format(current)}%`,`${chartRows.length} ${label} di grafik`)}
+      ${metric(`Tertinggi ${months[selected-1]}`,`${forecastNumber.format(best[selected])}%`,K.esc(best[0]))}
+      ${metric(`Perubahan sejak ${months[0]}`,`${change>=0?'+':''}${forecastNumber.format(change)} poin`,`Rata-rata ${label} di grafik`)}
+    </div>
+  </section>`;
+}
+function updateProgress(p) {
+  const {full,visible}=progressVisibleData(p);
+  reportResult=visible;
+  const visualization = document.getElementById('progress-viz');
+  visualization.innerHTML = progressVizHTML(p, full);
+  visualization.querySelectorAll('.depot-progress-legend span').forEach(label => kitMark(label, PROGRESS_VIEW.query));
+  document.getElementById('out').innerHTML=tableHTML(visible.columns,p.id,10,'',{
+    rows:visible.rows,stickyLeft:1,disableColumnFilters:true,toolbar:{externalSearch:true,search:['c0']},empty:progressLabel(p)+' tidak ditemukan.'
+  });
+  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=!visible.rows.length);
+}
+function mountProgress(p) {
+  const years=Array.from({length:12},(_,index)=>String(2015+index));
+  kitDropdown(document.getElementById('progress-year'),years.map(year=>[year,year]),{
+    prefix:'Tahun',selected:[PROGRESS_VIEW.year],searchable:true,onChange:([year])=>{PROGRESS_VIEW.year=year;updateProgress(p)}
+  });
+  kitDropdown(document.getElementById('progress-month'),['Semua bulan',...OPT.bulan].map(month=>[month,month]),{
+    prefix:'Bulan',selected:[PROGRESS_VIEW.month],searchable:true,onChange:([month])=>{PROGRESS_VIEW.month=month;updateProgress(p)}
+  });
+  const label=progressLabel(p);
+  const all='Semua '+label.toLowerCase();
+  const options=[all,...reportData(p).rows.map(([name])=>name)];
+  kitDropdown(document.getElementById('progress-filter'),options.map(name=>[name,name]),{
+    prefix:label,selected:[PROGRESS_VIEW.selected || all],searchable:true,clearLabel:label,resetValue:all,
+    onChange:([name])=>{PROGRESS_VIEW.selected=name===all?'':name;updateProgress(p)}
+  });
+  const search=document.querySelector('#progress-search [data-q]');
+  search.placeholder='Cari '+label.toLowerCase();
+  kitSearchClear(search,{label:label.toLowerCase()});
+  search.addEventListener('input',()=>{PROGRESS_VIEW.query=search.value.trim().toLocaleLowerCase('id');updateProgress(p)});
+}
+function reportHTML(p) {
+  if(p.sampleOnly){
+    const {full,visible}=progressVisibleData(p);
+    const label=progressLabel(p);
+    reportResult=visible;
+    return head(p)+`<section class="${SEC} depot-report-section">
+      <div class="depot-report-toolbar" role="group" aria-label="Pencarian dan periode laporan">
+        <div id="progress-search" class="depot-report-search">${kitSearchField(label.toLowerCase())}</div>
+        <button type="button" id="progress-year" class="depot-report-filter" aria-label="Tahun"></button>
+        <button type="button" id="progress-month" class="depot-report-filter" aria-label="Bulan"></button>
+        <div class="depot-report-filter"><button type="button" id="progress-filter" aria-label="${label}"></button></div>
+        <div class="depot-report-actions"><button type="button" class="${BTN.secondary}" data-report-action="print">Print</button><button type="button" class="${BTN.secondary}" data-report-action="excel">Export to Excel</button></div>
+      </div>
+      <div id="progress-viz">${progressVizHTML(p,full)}</div>
+      <div id="out">${tableHTML(visible.columns,p.id,10,'',{rows:visible.rows,stickyLeft:1,disableColumnFilters:true,toolbar:{externalSearch:true,search:['c0']}})}</div></section>`;
+  }
+  return head(p)+`<section class="${SEC}">${filtersHTML(p)}
+    <div class="flex flex-wrap justify-end gap-2 pb-2">${p.id==='r-chart'?'':`<button type="button" class="${BTN.secondary}" data-report-action="print" disabled>Print</button><button type="button" class="${BTN.secondary}" data-report-action="excel" disabled>${p.id.startsWith('pf-')?'Export to Excel':'Excel'}</button>`}<button type="button" class="${BTN.primary}" data-report-show>Tampilkan Data</button></div>
+    <div id="out" aria-live="polite">${EMPTY('Belum ada hasil','Pilih filter, lalu klik Tampilkan Data.')}</div></section>`;
+}
 function recapUnavailableReason(period) {
   if (period === 'OT') {
     return FV.bulan === OT_RECAP_PERIOD.bulan && FV.tahun === OT_RECAP_PERIOD.tahun
@@ -370,12 +549,13 @@ function mountRecap(p, search) {
   });
 }
 function pageHTML(p){
+  if(p.report)return reportHTML(p);
   if(p.message)return head(p)+`<div class="${PANEL} p-4 text-dim">${K.esc(p.message)}</div>`;
   if(p.recap){
     const info = p.recap === 'OT' ? `<p class="${PANEL} mb-2 px-3 py-2 text-[13px] text-fg">Angka rencana objective throughput rapat koordinasi penetapan konsumsi rev. Januari 2026, rencana Februari 2026, tent. Maret 2026</p>` : '';
     return head(p)+info+filtersHTML(p)+`<div id="recap-tables"></div>`;
   }
-  if(p.type==='doc')return head(p)+`<div class="${SEC}"><div class="${PANEL} p-4 grid gap-4 justify-items-start"><p>Panduan lengkap penggunaan Web Forecast System dalam format PDF.</p><button class="${BTN.primary}" type="button" data-toast="Contoh: PDF asli ada di /WebForecast/UserManual/UserManualWebForecast.pdf">Buka User Manual</button></div></div>`;
+  if(p.type==='doc')return head(p)+`<div class="${SEC}"><div class="${PANEL} p-4 grid gap-4 justify-items-start"><p>Panduan lengkap penggunaan Web Forecast System dalam format PDF.</p><a class="${BTN.primary} inline-flex items-center" href="${IN_PAGES ? '../' : ''}UserManualWebForecast.pdf" target="_blank" rel="noopener">Buka User Manual</a></div></div>`;
   if(p.type==='time')return head(p)+`<div class="${SEC}"><div class="${PANEL} p-3">
     <div class="grid grid-cols-[minmax(0,180px)_minmax(0,180px)_auto] items-start justify-start gap-x-3 gap-y-1.5">
       <label for="d1" class="col-start-1 row-start-1 text-[12.5px]">Date 1</label>
@@ -389,7 +569,7 @@ function pageHTML(p){
   let body='';FULL=null;
   if(p.type==='chart')body=`<div class="${PANEL} p-4">${lineChart(p.id)}</div>`;
   else if(p.type==='settings')body=`<div class="${PANEL} p-4 text-dim">Pilih periode, region, dan fungsi, lalu proses export. File siap diunduh setelah selesai.</div>`;
-  else if(p.type==='upload')body=p.c?tableHTML(C[p.c],p.id,6,p.exp?`<button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-toast="Contoh: ${p.exp} tidak mengunduh file di prototipe">${ico(EXPORT_ICO)}${p.exp}</button>`:''):'';
+  else if(p.type==='upload')body=p.c?tableHTML(C[p.c],p.id,6,p.exp?`<button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-toast="File ekspor belum tersedia.">${ico(EXPORT_ICO)}${p.exp}</button>`:''):'';
   else if(REQ[p.id]&&!p.liveTable){FULL=tableHTML(C[p.c],p.id);body=EMPTY('Belum ada data ditampilkan','Isi filter bertanda * lalu klik Tampilkan Data.')}
   else if(p.id==='md-pm')body=supplyTable(p.id);
   else if(p.id==='md-ship')body=shipToTable();
@@ -405,7 +585,7 @@ function pageHTML(p){
   if(p.viz==='depot')return head(p)+depotVizHTML(p); // halaman depot: filter dan tabel utama dihilangkan, section depot saja
   if(p.viz==='pusat')return head(p)+pusatHTML(p);
   const monthly = MONTHLY_INPUTS[p.c];
-  const comparison = monthly ? `${monthly.forecast} terhadap ${monthly.baseline}` : '';
+  const comparison = monthly && !monthly.single ? `${monthly.forecast} terhadap ${monthly.baseline}` : '';
   if(hasTableToolbar(p))return head(p)+`<section class="${SEC}">${filtersHTML(p)}
     ${up}<div id="out">${body}</div>${comparison ? forecastLegend(comparison) : ''}${actionsHTML(p)}</section>`;
   const filters = p.f?.length || p.range ? filtersHTML(p) : '';
@@ -426,12 +606,13 @@ function homeHTML(){
     </div>
   </section>
   ${sec('Status commit per region',`<div class="${PANEL} px-3 py-2.5 grid gap-1.5">${reg.map(([r,v])=>`<div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-[13px] [&>div]:mt-0"><span>${r}</span>${kitBar(v,100,v<70?'bg-amber-500':'bg-accent')}</div>`).join('')}</div>`)}
-  <p class="text-[12px] text-mute">Angka yang ditampilkan merupakan data contoh.</p></div>`;
+  </div>`;
 }
 function render(){
   const p=PAGES[PAGE_ID]||PAGES.home;CUR=p;
-  document.title=pageTitle(p)+' · Forecast System';
+  document.title=pageTitle(p)+' · WebForecast';
   content.innerHTML=p.id==='home'?homeHTML():pageHTML(p);
   if(p.id!=='home')mountFilters(p);
+  if(p.report && p.sampleOnly)mountProgress(p);
   content.querySelectorAll('[data-clear-text]').forEach(input=>kitSearchClear(input,{label:input.dataset.clearText,inset:true}));
 }
