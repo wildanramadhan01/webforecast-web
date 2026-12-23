@@ -276,7 +276,7 @@ function kitTablePagination(foot, st, onChange, perOptions = [10, 50, 100]) {
   };
 }
 
-function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100], render, numbered = false, empty = 'Belum ada data.', filterLabel, filterChoices = {}, stickyLeft = 0, columnGroups = [], sumFrom = null, actions, actionLabel = 'Action', onAction = () => {}, toolbar = null } = {}) {
+function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100], render, numbered = false, empty = 'Belum ada data.', filterLabel, filterChoices = {}, stickyLeft = 0, columnGroups = [], sumFrom = null, summarize, actions, actionLabel = 'Action', onAction = () => {}, toolbar = null } = {}) {
   const st = { key: null, dir: 0, page: 1, per: perPage };
   const filt = {}; // column key → selected values (as text)
   let data = rows, pop = null;
@@ -352,6 +352,7 @@ function kitTable(table, cols, rows, { perPage = 10, perOptions = [10, 50, 100],
       const values = shown.map(row => row[key]).filter(Number.isFinite);
       totals[key] = values.length ? values.reduce((sum, value) => sum + value, 0) : null;
     }
+    if (summarize) Object.assign(totals, summarize(shown));
     const cells = cols.map(([key], index) => {
       const style = `px-3 py-2 tabular-nums${stickyClass(index)}`;
       if (index === 0) return `<th class="${style} text-left" scope="row">Total</th>`;

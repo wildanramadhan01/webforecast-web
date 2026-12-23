@@ -74,18 +74,20 @@ function depotVizHTML(p){
   </div>
   ${forecastLegend(`${C.b} terhadap ${C.a}`,true)}
   ${C.just ? forecastJustification(C.just, 'Region 3') : ''}
-  <div id="dvTip" role="tooltip" class="hidden fixed z-50 pointer-events-none min-w-[200px] rounded-xl border border-line bg-card text-[12.5px] shadow-lg p-2.5"></div>
 </section>`;
 }
 
 function mountDepotViz(){
   const C=dvCfg(CUR.id);
   let yr=CURRENT_PERIOD.tahun,mo=OPT.bulan.indexOf(CURRENT_PERIOD.bulan),q='';
-  let D=dvData(yr,mo),grid=document.getElementById('dvGrid'),det=document.getElementById('dvDetail'),tip=document.getElementById('dvTip'),tog=document.getElementById('dvMix');
+  let D=dvData(yr,mo),grid=document.getElementById('dvGrid'),det=document.getElementById('dvDetail'),tog=document.getElementById('dvMix');
   let mix=false,sel=0;
   const V=()=>D.map((_,i)=>i).filter(i=>!q||D[i].d.toLowerCase().includes(q)); // indeks depot yang lolos pencarian
   const VD=()=>V().map(i=>D[i]);
   const mats=()=>MAT41.filter(m=>mix||!/_(MIX|TOTAL)$/.test(m));
+  const materialTip=(depot,material,cell,focusable=true)=>chartTipAttrs(`${material} · ${depot}`,cell?[
+    ['Value Forecast '+C.a,`${kitFmt(cell.m2)} KL`],['Value Forecast '+C.b,`${kitFmt(cell.m1)} KL`],['Selisih',`${dvNum(cell.sel)} KL (${dvPct(cell.pct)})`]
+  ]:[['Data','Tidak ada nilai']],focusable);
   const tiles=()=>{let a=0,b=0;VD().forEach(x=>mats().forEach(m=>{const c=x.v[m];if(c){a+=c.m2;b+=c.m1}}));const s=b-a;
     document.getElementById('dvTiles').innerHTML=kitTile({label:'Total Value Forecast '+C.a,value:a,unit:'KL'})+kitTile({label:'Total Value Forecast '+C.b,value:b,unit:'KL'})
       +`<div class="rounded-xl border border-line bg-active px-3.5 pt-3 pb-3"><div class="text-[12.5px] text-soft">Selisih (${C.b} − ${C.a})</div><div class="mt-2.5 text-[22px] leading-none tracking-tight tabular-nums">${dvNum(s)} <span class="text-[12.5px] tracking-normal text-mute">KL</span></div><div class="mt-1.5 text-[12.5px] text-dim tabular-nums">${dvPct(a?s/a*100:0)} dari ${C.a}</div></div>`};
@@ -93,8 +95,8 @@ function mountDepotViz(){
     grid.style.gridTemplateColumns=`minmax(132px,auto) repeat(${ms.length},22px)`;
     grid.innerHTML=`<span class="sticky left-0 z-[1] bg-card"></span>${ms.map(m=>`<span class="h-[112px] flex items-end justify-center pb-1.5 text-[11.5px] text-mute whitespace-nowrap [writing-mode:vertical-rl] rotate-180" title="${K.esc(m)}">${K.esc(m)}</span>`).join('')}`
       +D.map((x,i)=>!V().includes(i)?'':`<button type="button" data-dep="${i}" aria-pressed="${i===sel}" class="sticky left-0 z-[1] bg-card h-[22px] pl-2 pr-1.5 flex items-center gap-1.5 whitespace-nowrap text-left text-[12.5px] rounded-md border border-line text-soft cursor-pointer hover:bg-hover hover:text-fg hover:border-line2 aria-[pressed=true]:text-accent aria-[pressed=true]:border-accent aria-[pressed=true]:font-medium" aria-label="Rincian ${K.esc(x.d)}">${K.esc(x.d)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3 h-3 ml-auto shrink-0 opacity-60" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`
-        +ms.map(m=>{const c=x.v[m];return c?`<span data-dep="${i}" data-m="${K.esc(m)}" class="h-[22px] rounded-[4px] cursor-pointer" style="background:var(--dv-${dvBin(c.pct)})"></span>`
-          :`<span data-dep="${i}" data-m="${K.esc(m)}" class="h-[22px] rounded-[4px] border border-dashed border-line2 cursor-pointer"></span>`}).join('')).join('');
+        +ms.map(m=>{const c=x.v[m];return c?`<span data-dep="${i}" data-m="${K.esc(m)}" ${materialTip(x.d,m,c,false)} class="h-[22px] rounded-[4px] cursor-pointer" style="background:var(--dv-${dvBin(c.pct)})"></span>`
+          :`<span data-dep="${i}" data-m="${K.esc(m)}" ${materialTip(x.d,m,c,false)} class="h-[22px] rounded-[4px] border border-dashed border-line2 cursor-pointer"></span>`}).join('')).join('');
     if (q) grid.querySelectorAll('button[data-dep]').forEach(button => kitMark(button, q));
   };
   const paintDetail=()=>{if(sel<0){det.innerHTML=NOMATCH;return}const x=D[sel],rows=mats().map(m=>[m,x.v[m]]),has=rows.filter(r=>r[1]).sort((a,b)=>Math.abs(b[1].pct)-Math.abs(a[1].pct)),none=rows.filter(r=>!r[1]).map(r=>r[0]);
@@ -103,7 +105,7 @@ function mountDepotViz(){
       <p class="mt-0.5 text-[12.5px] text-mute">${up} naik · ${dn} turun · ${has.length-up-dn} hampir sama</p>
       <div class="mt-2.5 grid grid-cols-[minmax(0,1fr)_minmax(76px,38%)_64px] gap-x-2 text-[11.5px] text-mute pb-1 border-b border-line"><span>Material</span><span class="flex justify-between"><span>← Turun</span><span>Naik →</span></span><span class="text-right">Selisih</span></div>
       <ul class="max-h-[360px] overflow-y-auto divide-y divide-line">${has.map(([m,c])=>{const w=Math.min(Math.abs(c.pct)/cap,1)*100,col=c.pct>0?'var(--dv-b3)':'var(--dv-r3)';
-        return `<li class="grid grid-cols-[minmax(0,1fr)_minmax(76px,38%)_64px] items-center gap-x-2 py-1.5" title="${C.a} ${kitFmt(c.m2)} KL → ${C.b} ${kitFmt(c.m1)} KL (${dvNum(c.sel)} KL)">
+        return `<li class="grid grid-cols-[minmax(0,1fr)_minmax(76px,38%)_64px] items-center gap-x-2 py-1.5" ${materialTip(x.d,m,c)}>
           <span class="min-w-0"><span class="block truncate text-[13px]">${K.esc(m)}</span><span class="block text-[11.5px] text-mute tabular-nums">${kitFmt(c.m2)} → ${kitFmt(c.m1)} KL</span></span>
           <span class="grid grid-cols-2 h-2 relative" aria-hidden="true"><span class="flex justify-end">${c.pct<0?`<i class="h-2 rounded-l-[4px]" style="width:${w}%;background:${col}"></i>`:''}</span><span class="flex">${c.pct>0?`<i class="h-2 rounded-r-[4px]" style="width:${w}%;background:${col}"></i>`:''}</span><i class="absolute left-1/2 -top-1 -bottom-1 w-px bg-line3"></i></span>
           <span class="text-right text-[13px] tabular-nums">${dvPct(c.pct)}</span></li>`}).join('')}</ul>
@@ -121,7 +123,7 @@ function mountDepotViz(){
         <p class="mt-1 text-[12px] text-mute tabular-nums">KL · ${dvPct(p)} dari ${C.a}</p>
         <div class="mt-2 ${G} text-[11.5px] text-mute pb-1 border-b border-line"><span>Material</span><span class="text-right">${C.sa}</span><span class="text-right">${C.sb}</span><span class="text-right">Selisih</span></div>
         <ul class="max-h-[264px] overflow-y-auto divide-y divide-line">${has.map(m=>{const c=x.v[m];
-          return `<li class="${G} items-center py-1.5 text-[12.5px] tabular-nums" title="${K.esc(m)}: ${dvPct(c.pct)}"><span class="truncate">${K.esc(m)}</span><span class="text-right">${kitFmt(c.m2)}</span><span class="text-right">${kitFmt(c.m1)}</span><span class="flex items-center justify-end gap-1.5">${dvNum(c.sel)}<i aria-hidden="true" class="w-2 h-2 shrink-0 rounded-[3px]" style="background:var(--dv-${dvBin(c.pct)})"></i></span></li>`}).join('')}</ul>
+          return `<li class="${G} items-center py-1.5 text-[12.5px] tabular-nums" ${materialTip(x.d,m,c)}><span class="truncate">${K.esc(m)}</span><span class="text-right">${kitFmt(c.m2)}</span><span class="text-right">${kitFmt(c.m1)}</span><span class="flex items-center justify-end gap-1.5">${dvNum(c.sel)}<i aria-hidden="true" class="w-2 h-2 shrink-0 rounded-[3px]" style="background:var(--dv-${dvBin(c.pct)})"></i></span></li>`}).join('')}</ul>
         ${none.length?`<details class="mt-auto pt-2 text-[12px] text-mute"><summary class="cursor-pointer hover:text-fg">${none.length} material tanpa nilai</summary><p class="mt-1">${none.map(K.esc).join(', ')}</p></details>`:''}
       </article>`}).join('')||NOMATCH;
     if (q) cards.querySelectorAll('h3').forEach(heading => kitMark(heading, q));
@@ -142,15 +144,6 @@ function mountDepotViz(){
   kitTabs(document.getElementById('dvTabs'));
   grid.addEventListener('click',e=>{const t=e.target.closest('[data-dep]');if(!t)return;sel=+t.dataset.dep;paintGrid();paintDetail();
     if(t.tagName==='BUTTON')grid.querySelector(`button[data-dep="${sel}"]`).focus()});
-  grid.addEventListener('pointerover',e=>{const t=e.target.closest('[data-m]');if(!t){tip.classList.add('hidden');return}
-    const x=D[+t.dataset.dep],m=t.dataset.m,c=x.v[m];
-    tip.innerHTML=`<div class="font-medium">${K.esc(m)}</div><div class="text-mute mb-1.5">${K.esc(x.d)}</div>`+(c?[['Value Forecast '+C.a,kitFmt(c.m2)+' KL'],['Value Forecast '+C.b,kitFmt(c.m1)+' KL'],['Selisih',dvNum(c.sel)+' KL ('+dvPct(c.pct)+')']]
-      .map(([a,b])=>`<div class="flex justify-between gap-4"><span class="text-mute">${a}</span><span class="tabular-nums">${b}</span></div>`).join(''):'<div class="text-mute">Tidak ada nilai</div>');
-    const r=t.getBoundingClientRect();tip.classList.remove('hidden');
-    Object.assign(tip.style,{left:Math.max(8,Math.min(r.left+r.width/2-tip.offsetWidth/2,innerWidth-tip.offsetWidth-8))+'px',top:(r.top-tip.offsetHeight-8<8?r.bottom+8:r.top-tip.offsetHeight-8)+'px'})});
-  grid.addEventListener('pointerleave',()=>tip.classList.add('hidden'));
-  addEventListener('scroll',()=>tip.classList.add('hidden'),true);
-  document.body.appendChild(tip); // di luar section: ancestor dengan transform (.rise) membuat fixed salah posisi
   tog.addEventListener('change',()=>{mix=tog.getAttribute('aria-checked')==='true';all()}); // kit.js sudah membalik toggle saat diklik
   kitDropdown(document.getElementById('dvBulan'),OPT.bulan.map(x=>[x,x]),{
     prefix:'Bulan',endIcon:CALENDAR_ICON,clearLabel:'Bulan',resetValue:CURRENT_PERIOD.bulan,selected:[OPT.bulan[mo]],

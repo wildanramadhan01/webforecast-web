@@ -26,7 +26,7 @@ function ddOpts(p,k){
   if(k==='bulan')return [OPT.bulan,period.bulan];
   if(k==='tahun'){
     const years=MONTHLY_INPUTS[p.c] || hasInlineRecapFilters(p.recap) ? MONTHLY_YEARS : OPT.tahun;
-    return [[...new Set([...years,CURRENT_PERIOD.tahun])],period.tahun];
+    return [[...new Set([...(p.id==='r-sup'?['2015']:[]),...years,CURRENT_PERIOD.tahun])],period.tahun];
   }
   if(k==='from'||k==='to'){
     const years=p.id?.startsWith('pf-') ? [...new Set(['2015',...OPT.tahun,CURRENT_PERIOD.tahun])]
@@ -34,6 +34,7 @@ function ddOpts(p,k){
     return [years.flatMap(year=>OPT.bulan.map(month=>`${month} ${year}`)),CURRENT_PERIOD[k]];
   }
   if(k==='qb')return [p.search,p.search[0]];
+  if(p.id==='r-cmp' && k==='produk')return [['Semua produk',...realizationMaterials()], 'Semua produk'];
   const monthly = MONTHLY_INPUTS[p.c];
   if (monthly) {
     if (k === 'region') return [MONTHLY_REGIONS, MONTHLY_REGIONS[0]];
@@ -44,6 +45,7 @@ function ddOpts(p,k){
   const o=(all?[allLabel]:[]).concat(fieldOptions?.choices || OPT[k]);
   if (p.c === 'daily' && k === 'produk') return [o, ALL_DAILY_PRODUCTS];
   if (fieldOptions?.initial) return [o, fieldOptions.initial];
+  if (p.id==='r-sup' && k==='region') return [o, OPT.region[1]];
   const initial = p.proceedLabel && k === 'fungsi' ? OPT.fungsi[0] : o[0];
   return [o,req?'':initial];
 }
@@ -82,13 +84,12 @@ function mountFilters(p) {
       prefix: label,
       endIcon: CURRENT_PERIOD[key] ? CALENDAR_ICON : '',
       clearLabel: label,
-      resetValue: p.recap === 'OT' || p.id === 'r-chk' ? initial : CURRENT_PERIOD[key],
+      resetValue: p.recap === 'OT' || p.id === 'r-chk' || initial?.startsWith('Semua ') ? initial : CURRENT_PERIOD[key],
       selected: initial ? [initial] : [],
       onChange: values => {
         FV[key] = values[0] ?? '';
         setErr(field, '');
-        syncReq();
-        if (p.report) resetReport();
+        if (p.report && !p.progress) showReport(p);
         if (p.liveTable) renderLiveTable(p);
         else if (key === 'qb') applySearch();
         content.querySelector('#recap-tables')?.dispatchEvent(new Event('recap-filter-change'));
@@ -98,6 +99,7 @@ function mountFilters(p) {
   if (p.recap === 'OT') mountOtRecap(search);
   else if (p.recap) mountRecap(p, search);
   if (p.liveTable) renderLiveTable(p);
+  if (p.report && !p.progress) showReport(p);
 }
 function actualSalesTable(month, year, region, fungsi) { const m = OPT.bulan.indexOf(month); if (m < 0 || !year || !region || !fungsi) return EMPTY('Pilih filter', 'Isi Bulan, Tahun, Region, dan Fungsi untuk melihat data.'); const days = new Date(Number(year), m + 1, 0).getDate(); const funcs = OPT.fungsi.includes(fungsi) ? [fungsi] : OPT.fungsi; const rows = OPT.region.flatMap((name, index) => OPT.region.includes(region) && name !== region ? [] : funcs.flatMap(func => Array.from({ length: 37 }, (_, i) => { const random = rng([year, month, name, func, i].join('|')); const date = `${String(i % days + 1).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${year}`; return [date, func, `Depot Contoh ${index + 1}.${String(i % 10 + 1).padStart(2, '0')}`, OPT.produk[i % OPT.produk.length], Math.round(200 + random() * 9800)]; }))); return tableHTML(C.sales, [month, year, region, fungsi].join('|'), 10, '', { rows }); }
 function renderLiveTable(p) {
@@ -118,6 +120,16 @@ function renderLiveTable(p) {
     return;
   }
   if(p.id==='fd-actual'){out.innerHTML=actualSalesTable(FV.bulan,FV.tahun,FV.region,FV.fungsi);return;}
+  if(p.id==='fd-file'){
+    const month=String(OPT.bulan.indexOf(FV.bulan)+1).padStart(2,'0');
+    const random=rng(`${FV.tahun}-${month}`);
+    const rows=Array.from({length:37},(_,i)=>[
+      `forecast_${month}_${FV.tahun}_${i+1}.xlsx`,OPT.fungsi[i%OPT.fungsi.length],
+      cell('t','Diupload Oleh',i,random),`${String(i%28+1).padStart(2,'0')}/${month}/${FV.tahun}`,cell('s','Status',i,random)
+    ]).filter(row=>!OPT.fungsi.includes(FV.fungsi)||row[1]===FV.fungsi);
+    out.innerHTML=tableHTML(C.file,p.id,10,'',{rows});
+    return;
+  }
   if (p.c === 'daily') {
     out.innerHTML = dailyForecastTable(FV.bulan, FV.tahun, FV.produk, FV.region, FV.fungsi);
     return;
@@ -146,15 +158,16 @@ function renderLiveTable(p) {
 function actionsHTML(p){
   if(p.hdr||p.liveTable||p.id==='log')return ''; // tanpa bar aksi untuk tabel yang langsung memperbarui hasil
   const sec=(p.a||[]).filter(a=>a!==p.pri&&!(p.dlg&&a===p.dlg.add)).map(a=>`<button class="${BTN.secondary}" type="button" data-toast="Aksi ${a} belum tersedia.">${a}</button>`).join('');
-  const pri=p.pri?p.pri:(p.c||p.type==='chart'?'Tampilkan Data':null);
+  const pri=p.pri;
   const need=(p.req||[]).length;
   const addB=p.dlg?`<button class="${BTN.secondary} inline-flex items-center gap-1.5" type="button" data-add="1">${ico('M12 5v14M5 12h14')}${p.dlg.add}</button>`:'';
-  return `<div class="flex flex-wrap items-center justify-end gap-2 mt-3">${need?`<p id="help" class="mr-auto text-[12.5px] text-mute">Pilih ${(p.req||[]).map(k=>F[k].toLowerCase()).join(', ')} untuk mengaktifkan tombol.</p>`:''}${addB}${sec}${pri?`<button class="${BTN.primary}" type="button" data-run="${p.pri?'act':'show'}" ${need?'disabled aria-describedby="help"':''}>${pri}</button>`:''}</div>`;
+  if(!addB && !sec && !pri)return '';
+  return `<div class="flex flex-wrap items-center justify-end gap-2 mt-3">${addB}${sec}${pri?`<button class="${BTN.primary}" type="button" data-run="act" ${need?'disabled':''}>${pri}</button>`:''}</div>`;
 }
 const DL_ICO='M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4';
 const EXPORT_ICO='M11 21H5V3h8l4 4v3M13 3v5h4M11 16h10m-3-3 3 3-3 3';
 const UPLOAD_ICO='M12 15V3m-4 4 4-4 4 4M4 16v4h16v-4';
-const pageTitle = p => p.recapLevel ? `Rekap Realisasi : ${p.recapLevel}` : p.report && p.id?.startsWith('pf-') ? `Rekap Progress Forecast Accuracy : ${p.t}` : p.t;
+const pageTitle = p => p.recapLevel ? `Rekap Realisasi : ${p.recapLevel}` : p.report && p.id?.startsWith('pf-') ? `Rekap Progress Forecast Accuracy : ${p.t}` : p.viz==='pusat' ? `Commit Status ${p.t}` : p.t;
 function head(p){
   const dl=p.dl?`<button class="${BTN.secondary} inline-flex items-center gap-2" data-toast="Template belum tersedia.">${ico(DL_ICO)}${p.dl}</button>`:'';
   const supplyDefault=p.id==='md-p'? `<button type="button" class="${BTN.secondary} inline-flex items-center gap-2" data-supply-default>${pageIcon(PAGES['md-pm'])}Pola Supply Default</button>`:'';
@@ -168,67 +181,123 @@ function head(p){
 }
 const EMPTY=(b,t)=>`<div class="${PANEL} py-12 px-4 text-center"><p class="font-medium">${b}</p><p class="mt-1 text-mute">${t}</p></div>`;
 let reportResult = null;
-const PROGRESS_SAMPLE = {
-  'pf-reg': {fungsi:'Retail', produk:'PERTALITE'},
-  'pf-dep': {region:'Ex UPMS 2', fungsi:'Retail', produk:'PERTALITE'}
-};
-const PROGRESS_VIEW={year:'2015',month:'Semua bulan',selected:'',query:''};
-const reportMonths = () => {
-  const first = Number(FV.from?.split(' ')[1]) * 12 + OPT.bulan.indexOf(FV.from?.split(' ')[0]);
-  const last = Number(FV.to?.split(' ')[1]) * 12 + OPT.bulan.indexOf(FV.to?.split(' ')[0]);
-  if (!FV.from || !FV.to || first > last) return [];
+const PROGRESS_VIEW={from:`Januari ${CURRENT_PERIOD.tahun}`,to:CURRENT_PERIOD.to,region:OPT.region[1],fungsi:'Retail',produk:'PERTALITE',selected:'',query:''};
+const reportMonths = (from=FV.from,to=FV.to) => {
+  const first = Number(from?.split(' ')[1]) * 12 + OPT.bulan.indexOf(from?.split(' ')[0]);
+  const last = Number(to?.split(' ')[1]) * 12 + OPT.bulan.indexOf(to?.split(' ')[0]);
+  if (!Number.isFinite(first) || !Number.isFinite(last) || first > last) return [];
   return Array.from({length:last-first+1},(_,i)=>{
     const value=first+i;
     return `${OPT.bulan[value%12]} ${Math.floor(value/12)}`;
   });
 };
-function resetReport() {
-  reportResult=null;
-  const out=document.getElementById('out');
-  if(out)out.innerHTML=EMPTY('Belum ada hasil','Pilih filter, lalu klik Tampilkan Data.');
-  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=true);
-}
 function reportData(p) {
-  const sample=p.sampleOnly?PROGRESS_SAMPLE[p.id]:null;
-  const regions=sample?.region?[sample.region]:OPT.region.includes(FV.region)?[FV.region]:OPT.region;
-  const products=sample?[sample.produk]:OPT.produk.includes(FV.produk)?[FV.produk]:OPT.produk;
-  const periods=sample ? OPT.bulan.map(month=>`${month} ${PROGRESS_VIEW.year}`)
-    :p.range?reportMonths():[`${FV.bulan} ${FV.tahun}`];
-  const fungsi=sample?.fungsi??FV.fungsi;
-  const number=(...parts)=>Math.round(200+rng(parts.join('|'))()*1800);
-  const depots=regions.flatMap(region=>Array.from({length:sample?10:3},(_,i)=>[region,`Depot Contoh ${OPT.region.indexOf(region)+1}.${String(i+1).padStart(2,'0')}`]));
-  const forecast=(period,region,depot,product)=>number('forecast',period,region,depot,fungsi,product);
-  const actual=(period,region,depot,product)=>Math.round(forecast(period,region,depot,product)*(0.9+rng(['actual',period,region,depot,fungsi,product].join('|'))()*.2));
-  const totals=(period,places)=>places.reduce(([planned,done],[region,depot])=>{
-    for(const product of products){planned+=forecast(period,region,depot,product);done+=actual(period,region,depot,product)}
-    return [planned,done];
-  },[0,0]);
-  if(p.id==='r-cmp')return {
-    columns:[['Region','t'],['Depot','t'],['Forecast Summary (KL)','n'],['Actual (KL)','n'],['Selisih (KL)','decimal'],['Accuracy (%)','decimal']],
-    rows:depots.map(([region,depot])=>{
-      const [planned,done]=totals(periods[0],[[region,depot]]);
-      return [region,depot,planned,done,done-planned,Math.round(Math.max(0,100-Math.abs(done-planned)/planned*100)*10)/10];
-    })};
-  if(p.id==='r-sup')return {
-    columns:[['Region','t'],['Plant','t'],['Produk','t'],['Suplai (KL)','n']],
-    rows:regions.flatMap((region,index)=>products.flatMap(product=>Array.from({length:3},(_,i)=>
-      [region,`Plant Contoh ${index+1}.${String(i+1).padStart(2,'0')}`,product,number('supply',periods[0],region,product,i)])))};
-  const depot=p.id!=='pf-reg';
-  const names=depot?depots:regions.map(region=>[region,region]);
+  if(p.id==='r-cmp')return {columns:C.accuracyComparison,rows:accuracyComparisonRows(FV)};
+  if(p.id==='r-sup')return supplyReportData(FV);
+  const depot=p.id==='pf-dep';
+  const regions=depot?[PROGRESS_VIEW.region]:OPT.region;
+  const periods=reportMonths(PROGRESS_VIEW.from,PROGRESS_VIEW.to);
   const monthLabel=period=>{
     const [month,year]=period.split(' ');
     return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][OPT.bulan.indexOf(month)]}-${year}`;
   };
-  return {
-    columns:[[depot?'PlantName':'KetRegion','t'],...periods.map(period=>[monthLabel(period),'percent'])],
-    rows:names.map(([region,name])=>[name,...periods.map(period=>{
-      const places=depot?[[region,name]]:depots.filter(([place])=>place===region);
-      const [planned,done]=totals(period,places);
-      return Math.round(Math.max(0,100-Math.abs(done-planned)/planned*100)*10)/10;
-    })])};
+  const rows=new Map();
+  periods.forEach(period=>{
+    const [bulan,tahun]=period.split(' ');
+    regions.forEach(region=>{
+      const comparison=accuracyComparisonRows({bulan,tahun,region,fungsi:PROGRESS_VIEW.fungsi,produk:PROGRESS_VIEW.produk});
+      const values=depot?comparison:[[region,...accuracyComparisonTotal(comparison).slice(1)]];
+      values.forEach(([name,forecast,actual,,,accuracy])=>{
+        if(!rows.has(name))rows.set(name,[name]);
+        rows.get(name).push(forecast||actual?accuracy??0:0);
+      });
+    });
+  });
+  return {columns:[[depot?'PlantName':'KetRegion','t'],...periods.map(period=>[monthLabel(period),'percent'])],rows:[...rows.values()]};
+}
+function realizationMaterials(){return MAT41.filter(material=>!/_MIX$|_TOTAL$/.test(material));}
+function supplyReportData({bulan,tahun,region}){
+  const first=['AVGAS','AVTUR','PREMIUM','KEROSINE','SOLAR','M.DIESEL','M.BAKAR'];
+  const materials=[...first,...realizationMaterials().filter(material=>!first.includes(material))];
+  const regions=OPT.region.includes(region)?[region]:OPT.region;
+  const manualNames={
+    'Ex UPMS 2':['A103 - Depot-Avitn-SM.Bddin II - PLM','A104 - Depot-Avitn-Radin Inten II - TKG','A105 - Depot-Avitn-Depati Amir - PGK','A130 - Depot-Avitn-Fatmawati - BKS','A132 - Depot-Avitn-Sultan Thaha - DJB'],
+    'Ex UPMS 3':['A202 - Depot-Avitn-Pondok Cabe','A203 - Depot-Avitn-Husein SN - BDO','A216 - Depot-Avitn-Halim P.Kusuma','A237 - Depot-Avitn-Soekarno Hatta-CGK','F201 - Trnsit Term - Fuel - T.Gerem','F202 - Depot - Fuel - Plumpang']
+  };
+  const rows=regions.flatMap(name=>{
+    const data=monthlyForecastRows(bulan,`${tahun}|supply`,name);
+    const label=regions.length===1?'No Source and No Child':`No Source and No Child · ${name}`;
+    const plants=data.map(([depot,code,,...values],index)=>[
+      manualNames[name]?.[index]||`${code} - ${depot}`,
+      ...materials.map(material=>values[MAT41.indexOf(material)*3]??0)
+    ]);
+    const random=rng(`${bulan}|${tahun}|${name}|unassigned`);
+    const unassigned=materials.map(()=>Math.round(random()*1000));
+    if(name==='Ex UPMS 2'&&bulan==='Desember'&&tahun==='2015'){
+      unassigned.splice(0,5,0,16000,11742,1500,2475);
+      plants.slice(0,5).forEach(row=>row.splice(1,5,0,2000,0,0,0));
+    }
+    return [[label,...unassigned],...plants];
+  });
+  return {columns:[['Plant','t'],...materials.map(material=>[material==='KEROSINE'?'KEROSENE':material,'decimal'])],rows};
+}
+function comparisonMetrics(forecast,actual){
+  const ratio=forecast?actual/forecast*100:actual===0?0:null;
+  const error=forecast?Math.abs(actual-forecast)/forecast*100:actual===0?0:null;
+  return [forecast,actual,ratio,error,error===null?null:Math.max(0,100-error)];
+}
+function accuracyComparisonRows({bulan,tahun,region,fungsi,produk}){
+  const materials=realizationMaterials();
+  const selected=materials.includes(produk)?[produk]:materials;
+  const indices=selected.map(material=>MAT41.indexOf(material)*3);
+  const regions=OPT.region.includes(region)?[region]:OPT.region;
+  const volumes=regions.flatMap(name=>{
+    const {rows}=realizationRecapSections(bulan,tahun,'Depot',name,fungsi)[0];
+    return rows.map(([depot,...values],index)=>{
+      const knownNames=name==='Ex UPMS 3'?WORK_DAY_PLANTS.filter(([,code])=>code.startsWith('12')):name==='Ex UPMS 6'?WORK_DAY_PLANTS.filter(([,code])=>code.startsWith('14')):[];
+      const forecast=indices.reduce((total,i)=>total+(values[i]||0),0);
+      const actual=indices.reduce((total,i)=>total+(values[i+1]||0),0);
+      return [knownNames[index]?.[0]||depot,Math.round(forecast*100)/100,Math.round(actual*100)/100];
+    });
+  });
+  const total=volumes.reduce((sum,[,forecast])=>sum+forecast,0);
+  return volumes.map(([depot,forecast,actual])=>[depot,...comparisonMetrics(forecast,actual),total?forecast/total*100:0]);
+}
+function accuracyComparisonTotal(rows){
+  const forecast=rows.reduce((sum,row)=>sum+row[1],0);
+  const actual=rows.reduce((sum,row)=>sum+row[2],0);
+  return ['Total',...comparisonMetrics(forecast,actual),rows.reduce((sum,row)=>sum+row[6],0)];
+}
+function realizationChartHTML(filters){
+  const [,forecast,actual]=accuracyComparisonTotal(accuracyComparisonRows({...filters,produk:''}));
+  const days=new Date(Number(filters.tahun),OPT.bulan.indexOf(filters.bulan)+1,0).getDate();
+  const random=rng([filters.tahun,filters.bulan,filters.region,filters.fungsi].join('|'));
+  const weights=Array.from({length:days},()=>[.8+random()*.4,.7+random()*.6]);
+  const distribute=(total,column)=>{
+    const denominator=weights.reduce((sum,row)=>sum+row[column],0);
+    const values=weights.map(row=>Math.round(total*row[column]/denominator*100)/100);
+    values[days-1]=Math.round((total-values.slice(0,-1).reduce((sum,value)=>sum+value,0))*100)/100;
+    return values;
+  };
+  const planned=distribute(forecast,0),done=distribute(actual,1);
+  const max=Math.max(1,Math.ceil(Math.max(...planned,...done)/1000)*1000);
+  const width=1120,height=300,left=86,right=26,top=18,bottom=44;
+  const x=i=>left+i*(width-left-right)/(days-1),y=v=>height-bottom-v/max*(height-top-bottom);
+  const series=(values,color,dash='')=>`<polyline points="${values.map((value,i)=>`${x(i)},${y(value)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" ${dash}/>${values.map((value,i)=>`<circle cx="${x(i)}" cy="${y(value)}" r="3" fill="${color}"/>`).join('')}`;
+  const metric=(label,value,unit='KL')=>`<div class="p-3 min-w-0"><p class="text-mute text-[12.5px]">${label}</p><p class="mt-2 text-[20px] font-medium tabular-nums">${forecastNumber.format(value)} <span class="text-[12px] text-mute">${unit}</span></p></div>`;
+  return `<div class="${PANEL} p-3 sm:p-4"><div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-line border-b border-line">${metric('Total forecast',forecast)}${metric('Total realisasi',actual)}${metric('Selisih',actual-forecast)}${metric('Realisasi vs forecast',forecast?actual/forecast*100:0,'%')}</div>
+    <h2 class="mt-4 font-medium text-[14px]">Forecast vs realisasi harian · ${filters.bulan} ${filters.tahun}</h2>
+    <div class="scroll-x mt-3"><svg class="w-full min-w-[680px] h-auto" viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik forecast dan realisasi harian dalam KL">
+      ${Array.from({length:5},(_,i)=>{const value=max*i/4;return `<line x1="${left}" x2="${width-right}" y1="${y(value)}" y2="${y(value)}" stroke="rgb(var(--line))"/><text x="${left-10}" y="${y(value)+4}" text-anchor="end" font-size="11" fill="rgb(var(--mute))">${kitFmt(value)}</text>`}).join('')}
+      ${Array.from({length:days},(_,i)=>`<text x="${x(i)}" y="${height-16}" text-anchor="middle" font-size="11" fill="rgb(var(--mute))">${i+1}</text>`).join('')}
+      ${series(planned,'rgb(var(--accent))')}${series(done,'#10b981','stroke-dasharray="6 4"')}
+      ${chartHitAreas(planned.map((value,i)=>({x:x(i),title:`${i+1} ${filters.bulan} ${filters.tahun}`,rows:[['Forecast',`${forecastNumber.format(value)} KL`],['Realisasi',`${forecastNumber.format(done[i])} KL`],['Selisih',`${forecastNumber.format(done[i]-value)} KL`]]})),left,width-right,top,height-bottom)}
+    </svg></div><div class="flex items-center gap-4 mt-2 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded-full bg-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-3 h-3 rounded-full bg-emerald-500"></i>Realisasi</span><span class="ml-auto">KL per hari</span></div></div>`;
 }
 function showReport(p) {
   const out=document.getElementById('out');
+  reportResult=null;
+  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=true);
   if([...(p.f||[]),...(p.range?['from','to']:[])].some(key=>!FV[key])){
     out.innerHTML=EMPTY('Filter belum lengkap','Isi semua filter untuk menampilkan data.');
     return;
@@ -238,12 +307,13 @@ function showReport(p) {
     return;
   }
   if(p.id==='r-chart'){
-    out.innerHTML=`<div class="${PANEL} p-4">${lineChart(['report',...p.f.map(key=>FV[key])].join('|'))}</div>`;
+    out.innerHTML=realizationChartHTML(FV);
     return;
   }
   reportResult=reportData(p);
-  out.innerHTML=tableHTML(reportResult.columns,p.id,10,'',{rows:reportResult.rows,empty:'Tidak ada data untuk filter ini.'});
-  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=false);
+  const summary=p.id==='r-cmp'?{sumFrom:1,summarize:rows=>Object.fromEntries(accuracyComparisonTotal(rows.map(row=>reportResult.columns.map((_,i)=>row['c'+i]))).map((value,i)=>['c'+i,value]))}:p.id==='r-sup'?{stickyLeft:1}:{};
+  out.innerHTML=tableHTML(reportResult.columns,p.id,10,'',{rows:reportResult.rows,empty:'Tidak ada data untuk filter ini.',...summary});
+  content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=!reportResult.rows.length);
 }
 const progressLabel = p => p.id === 'pf-reg' ? 'Region' : 'Depot';
 function progressVisibleData(p) {
@@ -251,43 +321,40 @@ function progressVisibleData(p) {
   full.rows=full.rows.filter(([name])=>
     (!PROGRESS_VIEW.selected || name===PROGRESS_VIEW.selected) &&
     name.toLocaleLowerCase('id').includes(PROGRESS_VIEW.query));
-  const index=OPT.bulan.indexOf(PROGRESS_VIEW.month)+1;
-  const visible=index?{
-    columns:[full.columns[0],full.columns[index]],
-    rows:full.rows.map(row=>[row[0],row[index]])
-  }:full;
-  return {full,visible};
+  return {full,visible:full};
 }
 function progressVizHTML(p, {columns,rows}) {
   const label = progressLabel(p).toLowerCase();
+  if(columns.length===1)return EMPTY('Rentang periode tidak valid','Periode Mulai harus sebelum atau sama dengan Sampai.');
   if(!rows.length)return EMPTY(progressLabel(p) + ' tidak ditemukan','Coba kata pencarian lain.');
   const chartRows=rows.slice(0,4);
   const months=columns.slice(1).map(([label])=>label);
   const colors=['rgb(var(--accent))','#10b981','#f59e0b','#a855f7'];
-  const x=index=>54+index*490/(months.length-1);
-  const y=value=>178-(value-85)*9;
-  const selected=OPT.bulan.indexOf(PROGRESS_VIEW.month)+1 || months.length;
-  const latest=chartRows.map(row=>row[selected]);
-  const average=index=>chartRows.reduce((sum,row)=>sum+row[index],0)/chartRows.length;
+  const x=index=>months.length===1?302:54+index*490/(months.length-1);
+  const floor=Math.max(0,Math.min(85,Math.floor(Math.min(...chartRows.flatMap(row=>row.slice(1)))/5)*5));
+  const y=value=>178-(value-floor)/(100-floor)*135;
+  const selected=months.length;
+  const latest=rows.map(row=>row[selected]);
+  const average=index=>rows.reduce((sum,row)=>sum+row[index],0)/rows.length;
   const current=average(selected);
   const change=current-average(1);
-  const best=chartRows[latest.indexOf(Math.max(...latest))];
+  const best=rows[latest.indexOf(Math.max(...latest))];
   const metric=(label,value,detail)=>`<div class="${PANEL} min-w-0 p-3.5"><p class="text-[12px] text-mute">${label}</p><p class="mt-1.5 text-[20px] font-medium tabular-nums">${value}</p><p class="mt-1 text-[12px] text-dim">${detail}</p></div>`;
   return `<section data-progress-viz class="depot-progress-layout mb-3 grid gap-3" aria-label="Ringkasan visual akurasi ${label}">
     <div class="${PANEL} depot-progress-chart min-w-0 p-3.5 sm:p-4">
       <h2 class="text-[14px] font-medium">Tren akurasi per ${label}</h2>
-      <svg class="mt-3 block h-auto w-full" viewBox="0 0 580 210" role="img" aria-label="Tren akurasi ${chartRows.length} ${label} sepanjang ${PROGRESS_VIEW.year}">
-        ${PROGRESS_VIEW.month==='Semua bulan'?'':`<rect x="${x(selected-1)-17}" y="37" width="34" height="146" rx="6" fill="rgb(var(--accent))" opacity=".08"/>`}
-        ${[85,90,95,100].map(tick=>`<line x1="54" x2="550" y1="${y(tick)}" y2="${y(tick)}" stroke="rgb(var(--line2))" stroke-dasharray="3 5"/><text x="42" y="${y(tick)+4}" text-anchor="end" font-size="11" fill="rgb(var(--mute))">${tick}%</text>`).join('')}
-        ${months.map((month,index)=>[0,3,6,9,11].includes(index)?`<text x="${x(index)}" y="202" text-anchor="middle" font-size="11" fill="rgb(var(--mute))">${month.slice(0,3)}</text>`:'').join('')}
-        ${chartRows.map((row,index)=>`<polyline points="${row.slice(1).map((value,month)=>`${x(month)},${y(value)}`).join(' ')}" fill="none" stroke="${colors[index]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${row.slice(1).map((value,month)=>`<circle cx="${x(month)}" cy="${y(value)}" r="4" fill="rgb(var(--card))" stroke="${colors[index]}" stroke-width="2.5"><title>${K.esc(row[0])}: ${forecastNumber.format(value)}% pada ${months[month]}</title></circle>`).join('')}`).join('')}
+      <svg class="mt-3 block h-auto w-full" viewBox="0 0 580 210" role="img" aria-label="Tren akurasi ${chartRows.length} ${label} dari ${PROGRESS_VIEW.from} sampai ${PROGRESS_VIEW.to}">
+        ${Array.from({length:4},(_,i)=>floor+(100-floor)*i/3).map(tick=>`<line x1="54" x2="550" y1="${y(tick)}" y2="${y(tick)}" stroke="rgb(var(--line2))" stroke-dasharray="3 5"/><text x="42" y="${y(tick)+4}" text-anchor="end" font-size="11" fill="rgb(var(--mute))">${Math.round(tick)}%</text>`).join('')}
+        ${months.map((month,index)=>index===0||index===months.length-1||index%Math.ceil(months.length/5)===0?`<text x="${x(index)}" y="202" text-anchor="middle" font-size="10" fill="rgb(var(--mute))">${month}</text>`:'').join('')}
+        ${chartRows.map((row,index)=>`<polyline points="${row.slice(1).map((value,month)=>`${x(month)},${y(value)}`).join(' ')}" fill="none" stroke="${colors[index]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${row.slice(1).map((value,month)=>`<circle cx="${x(month)}" cy="${y(value)}" r="4" fill="rgb(var(--card))" stroke="${colors[index]}" stroke-width="2.5"/>`).join('')}`).join('')}
+        ${chartHitAreas(months.map((month,i)=>({x:x(i),title:month,rows:chartRows.map(row=>[row[0],`${forecastNumber.format(row[i+1])}%`])})),54,550,40,178)}
       </svg>
       <div class="depot-progress-legend mt-2 text-[12px] text-soft">${chartRows.map((row,index)=>`<span><i aria-hidden="true" style="border-color:${colors[index]}"></i>${K.esc(row[0])}</span>`).join('')}</div>
     </div>
     <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-      ${metric(`Rata-rata ${months[selected-1]}`,`${forecastNumber.format(current)}%`,`${chartRows.length} ${label} di grafik`)}
+      ${metric(`Rata-rata ${months[selected-1]}`,`${forecastNumber.format(current)}%`,`${rows.length} ${label}`)}
       ${metric(`Tertinggi ${months[selected-1]}`,`${forecastNumber.format(best[selected])}%`,K.esc(best[0]))}
-      ${metric(`Perubahan sejak ${months[0]}`,`${change>=0?'+':''}${forecastNumber.format(change)} poin`,`Rata-rata ${label} di grafik`)}
+      ${metric(`Perubahan sejak ${months[0]}`,`${change>=0?'+':''}${forecastNumber.format(change)} poin`,`Rata-rata ${label}`)}
     </div>
   </section>`;
 }
@@ -297,25 +364,33 @@ function updateProgress(p) {
   const visualization = document.getElementById('progress-viz');
   visualization.innerHTML = progressVizHTML(p, full);
   visualization.querySelectorAll('.depot-progress-legend span').forEach(label => kitMark(label, PROGRESS_VIEW.query));
-  document.getElementById('out').innerHTML=tableHTML(visible.columns,p.id,10,'',{
+  document.getElementById('out').innerHTML=visible.columns.length===1?'':tableHTML(visible.columns,p.id,10,'',{
     rows:visible.rows,stickyLeft:1,disableColumnFilters:true,toolbar:{externalSearch:true,search:['c0']},empty:progressLabel(p)+' tidak ditemukan.'
   });
   content.querySelectorAll('[data-report-action]').forEach(button=>button.disabled=!visible.rows.length);
 }
 function mountProgress(p) {
-  const years=Array.from({length:12},(_,index)=>String(2015+index));
-  kitDropdown(document.getElementById('progress-year'),years.map(year=>[year,year]),{
-    prefix:'Tahun',selected:[PROGRESS_VIEW.year],searchable:true,onChange:([year])=>{PROGRESS_VIEW.year=year;updateProgress(p)}
+  const periods=Array.from({length:Math.max(1,Number(CURRENT_PERIOD.tahun)-2015+1)},(_,index)=>String(2015+index)).flatMap(year=>OPT.bulan.map(month=>`${month} ${year}`));
+  const field=(id,label,options,initial,change)=>kitDropdown(document.getElementById(id),options.map(value=>[value,value]),{
+    prefix:label,endIcon:id==='progress-from'||id==='progress-to'?CALENDAR_ICON:'',selected:[initial],searchable:true,clearLabel:label,resetValue:initial,onChange:([value])=>{change(value);updateProgress(p)}
   });
-  kitDropdown(document.getElementById('progress-month'),['Semua bulan',...OPT.bulan].map(month=>[month,month]),{
-    prefix:'Bulan',selected:[PROGRESS_VIEW.month],searchable:true,onChange:([month])=>{PROGRESS_VIEW.month=month;updateProgress(p)}
-  });
+  field('progress-from','Mulai',periods,PROGRESS_VIEW.from,value=>PROGRESS_VIEW.from=value);
+  field('progress-to','Sampai',periods,PROGRESS_VIEW.to,value=>PROGRESS_VIEW.to=value);
+  field('progress-fungsi','Fungsi',OPT.fungsi,PROGRESS_VIEW.fungsi,value=>PROGRESS_VIEW.fungsi=value);
+  field('progress-produk','Produk',realizationMaterials(),PROGRESS_VIEW.produk,value=>PROGRESS_VIEW.produk=value);
   const label=progressLabel(p);
   const all='Semua '+label.toLowerCase();
-  const options=[all,...reportData(p).rows.map(([name])=>name)];
-  kitDropdown(document.getElementById('progress-filter'),options.map(name=>[name,name]),{
+  const names=()=>p.id==='pf-reg'?OPT.region:accuracyComparisonRows({bulan:CURRENT_PERIOD.bulan,tahun:CURRENT_PERIOD.tahun,region:PROGRESS_VIEW.region,fungsi:PROGRESS_VIEW.fungsi,produk:PROGRESS_VIEW.produk}).map(([name])=>name);
+  const options=[all,...names()].map(name=>[name,name]);
+  const selector=kitDropdown(document.getElementById('progress-filter'),options,{
     prefix:label,selected:[PROGRESS_VIEW.selected || all],searchable:true,clearLabel:label,resetValue:all,
     onChange:([name])=>{PROGRESS_VIEW.selected=name===all?'':name;updateProgress(p)}
+  });
+  if(p.id==='pf-dep')field('progress-region','Region',OPT.region,PROGRESS_VIEW.region,value=>{
+    PROGRESS_VIEW.region=value;
+    PROGRESS_VIEW.selected='';
+    options.splice(0,options.length,...[all,...names()].map(name=>[name,name]));
+    selector.set([all]);
   });
   const search=document.querySelector('#progress-search [data-q]');
   search.placeholder='Cari '+label.toLowerCase();
@@ -323,24 +398,27 @@ function mountProgress(p) {
   search.addEventListener('input',()=>{PROGRESS_VIEW.query=search.value.trim().toLocaleLowerCase('id');updateProgress(p)});
 }
 function reportHTML(p) {
-  if(p.sampleOnly){
+  if(p.progress){
     const {full,visible}=progressVisibleData(p);
     const label=progressLabel(p);
     reportResult=visible;
     return head(p)+`<section class="${SEC} depot-report-section">
       <div class="depot-report-toolbar" role="group" aria-label="Pencarian dan periode laporan">
         <div id="progress-search" class="depot-report-search">${kitSearchField(label.toLowerCase())}</div>
-        <button type="button" id="progress-year" class="depot-report-filter" aria-label="Tahun"></button>
-        <button type="button" id="progress-month" class="depot-report-filter" aria-label="Bulan"></button>
+        <button type="button" id="progress-from" class="depot-report-filter" aria-label="Mulai"></button>
+        <button type="button" id="progress-to" class="depot-report-filter" aria-label="Sampai"></button>
+        <button type="button" id="progress-fungsi" class="depot-report-filter" aria-label="Fungsi"></button>
+        <button type="button" id="progress-produk" class="depot-report-filter" aria-label="Produk"></button>
+        ${p.id==='pf-dep'?'<button type="button" id="progress-region" class="depot-report-filter" aria-label="Region"></button>':''}
         <div class="depot-report-filter"><button type="button" id="progress-filter" aria-label="${label}"></button></div>
-        <div class="depot-report-actions"><button type="button" class="${BTN.secondary}" data-report-action="print">Print</button><button type="button" class="${BTN.secondary}" data-report-action="excel">Export to Excel</button></div>
+        <div class="depot-report-actions"><button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-report-action="print">${ico('M6 8V3h12v5M6 17H4V8h16v9h-2M6 14h12v7H6z')}Print</button><button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-report-action="excel">${ico(EXPORT_ICO)}Export to Excel</button></div>
       </div>
       <div id="progress-viz">${progressVizHTML(p,full)}</div>
       <div id="out">${tableHTML(visible.columns,p.id,10,'',{rows:visible.rows,stickyLeft:1,disableColumnFilters:true,toolbar:{externalSearch:true,search:['c0']}})}</div></section>`;
   }
   return head(p)+`<section class="${SEC}">${filtersHTML(p)}
-    <div class="flex flex-wrap justify-end gap-2 pb-2">${p.id==='r-chart'?'':`<button type="button" class="${BTN.secondary}" data-report-action="print" disabled>Print</button><button type="button" class="${BTN.secondary}" data-report-action="excel" disabled>${p.id.startsWith('pf-')?'Export to Excel':'Excel'}</button>`}<button type="button" class="${BTN.primary}" data-report-show>Tampilkan Data</button></div>
-    <div id="out" aria-live="polite">${EMPTY('Belum ada hasil','Pilih filter, lalu klik Tampilkan Data.')}</div></section>`;
+    ${p.id==='r-chart'?'':`<div class="flex flex-wrap justify-end gap-2 pb-2"><button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-report-action="print" disabled>${ico('M6 8V3h12v5M6 17H4V8h16v9h-2M6 14h12v7H6z')}Print</button><button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-report-action="excel" disabled>${ico(EXPORT_ICO)}Export to Excel</button></div>`}
+    <div id="out" aria-live="polite"></div></section>`;
 }
 function recapUnavailableReason(period) {
   if (period === 'OT') {
@@ -566,11 +644,10 @@ function pageHTML(p){
       <button type="button" data-run="act" class="${BTN.primary} col-start-3 row-start-2" disabled>${p.pri}</button>
     </div>
   </div></div>`;
-  let body='';FULL=null;
+  let body='';
   if(p.type==='chart')body=`<div class="${PANEL} p-4">${lineChart(p.id)}</div>`;
   else if(p.type==='settings')body=`<div class="${PANEL} p-4 text-dim">Pilih periode, region, dan fungsi, lalu proses export. File siap diunduh setelah selesai.</div>`;
   else if(p.type==='upload')body=p.c?tableHTML(C[p.c],p.id,6,p.exp?`<button type="button" class="${BTN.secondary} inline-flex items-center gap-1.5" data-toast="File ekspor belum tersedia.">${ico(EXPORT_ICO)}${p.exp}</button>`:''):'';
-  else if(REQ[p.id]&&!p.liveTable){FULL=tableHTML(C[p.c],p.id);body=EMPTY('Belum ada data ditampilkan','Isi filter bertanda * lalu klik Tampilkan Data.')}
   else if(p.id==='md-pm')body=supplyTable(p.id);
   else if(p.id==='md-ship')body=shipToTable();
   else if(p.id==='md-mat')body=materialTable();
@@ -605,7 +682,7 @@ function homeHTML(){
       <div id="homeChart"></div>
     </div>
   </section>
-  ${sec('Status commit per region',`<div class="${PANEL} px-3 py-2.5 grid gap-1.5">${reg.map(([r,v])=>`<div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-[13px] [&>div]:mt-0"><span>${r}</span>${kitBar(v,100,v<70?'bg-amber-500':'bg-accent')}</div>`).join('')}</div>`)}
+  ${sec('Status commit per region',`<div class="${PANEL} px-3 py-2.5 grid gap-1.5">${reg.map(([r,v])=>`<div ${chartTipAttrs(r,[['Sudah commit',`${v}%`],['Belum commit',`${100-v}%`]])} class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-[13px] [&>div]:mt-0"><span>${r}</span>${kitBar(v,100,v<70?'bg-amber-500':'bg-accent')}</div>`).join('')}</div>`)}
   </div>`;
 }
 function render(){
@@ -613,6 +690,6 @@ function render(){
   document.title=pageTitle(p)+' · WebForecast';
   content.innerHTML=p.id==='home'?homeHTML():pageHTML(p);
   if(p.id!=='home')mountFilters(p);
-  if(p.report && p.sampleOnly)mountProgress(p);
+  if(p.progress)mountProgress(p);
   content.querySelectorAll('[data-clear-text]').forEach(input=>kitSearchClear(input,{label:input.dataset.clearText,inset:true}));
 }

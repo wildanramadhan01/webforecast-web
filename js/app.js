@@ -1,12 +1,56 @@
 /* Interaksi: toast, validasi filter, upload, dialog formulir, navigasi mobile, tema */
-let CUR=null,FULL=null,UP=null;
+let CUR=null,UP=null;
 let timeChanges;
 const toast=m=>kitToast(m,'info');
 const SK=`<div class="${PANEL} p-4 grid gap-2.5" role="status" aria-label="Memuat">${[30,100,90,70,80].map(w=>`<div class="sk h-3" style="width:${w}%"></div>`).join('')}</div>`;
 function setErr(w,m){const b=w.querySelector('button.ddb,input,select,textarea');b&&b.classList.toggle('!border-red-500',!!m);const s=w.querySelector('[data-msg]');if(s){s.textContent=m||'';s.classList.toggle('hidden',!m)}}
 function reqMissing(){return (CUR.req||[]).filter(k=>!FV[k])}
-function syncReq(){const b=content.querySelector('[data-run]'),h=document.getElementById('help');if(!b||!h)return;const miss=reqMissing();b.disabled=miss.length>0;h.hidden=miss.length===0}
-function showResult(out,orig){out.innerHTML=orig;}
+function mountChartTooltips(){
+  const tooltip=document.createElement('div');
+  tooltip.className='chart-tooltip';
+  tooltip.id='chartTooltip';
+  tooltip.setAttribute('role','tooltip');
+  tooltip.setAttribute('aria-hidden','true');
+  document.body.append(tooltip);
+  let active=null;
+  const hide=()=>{
+    active?.removeAttribute('aria-describedby');
+    tooltip.classList.remove('is-visible');
+    tooltip.setAttribute('aria-hidden','true');
+    active=null;
+  };
+  const show=(target,pointerY)=>{
+    if(active===target)return;
+    const {title,rows}=JSON.parse(target.dataset.chartTooltip);
+    if(active)active.removeAttribute('aria-describedby');
+    active=target;
+    tooltip.innerHTML=`<div class="chart-tooltip-title">${K.esc(title)}</div>${rows.map(([label,value])=>`<div class="chart-tooltip-row"><span>${K.esc(label)}</span><strong>${K.esc(value)}</strong></div>`).join('')}`;
+    const rect=target.getBoundingClientRect();
+    const anchorY=pointerY??(rect.top+rect.height/2);
+    const width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+    const above=anchorY-height-12>=8;
+    const left=Math.max(8,Math.min(rect.left+rect.width/2-width/2,innerWidth-width-8));
+    const top=Math.max(8,Math.min(above?anchorY-height-12:anchorY+12,innerHeight-height-8));
+    Object.assign(tooltip.style,{left:`${left}px`,top:`${top}px`,transformOrigin:above?'bottom center':'top center'});
+    target.setAttribute('aria-describedby',tooltip.id);
+    tooltip.setAttribute('aria-hidden','false');
+    tooltip.classList.add('is-visible');
+  };
+  const trigger=target=>target?.closest?.('[data-chart-tooltip]');
+  content.addEventListener('pointerover',event=>{
+    const target=trigger(event.target);
+    if(target)show(target,event.clientY);
+  });
+  content.addEventListener('pointerout',event=>{
+    if(trigger(event.target)===active&&!trigger(event.relatedTarget))hide();
+  });
+  content.addEventListener('focusin',event=>{const target=trigger(event.target);if(target)show(target)});
+  content.addEventListener('focusout',event=>{if(trigger(event.target)===active&&!trigger(event.relatedTarget))hide()});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')hide()});
+  window.addEventListener('scroll',hide,true);
+  window.addEventListener('resize',hide);
+  new MutationObserver(()=>{if(active&&!active.isConnected)hide()}).observe(content,{childList:true,subtree:true});
+}
 function watchFormChanges(container, button, readValues) {
   let baseline = readValues();
   const sync = () => {
@@ -69,23 +113,33 @@ function exportRecap(period, scope) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 content.addEventListener('click',e=>{
-  if(e.target.closest('[data-report-show]')){showReport(CUR);return}
   const reportAction=e.target.closest('[data-report-action]');
   if(reportAction && !reportAction.disabled && reportResult){
     const {columns,rows}=reportResult;
-    const displayRows=rows.map(row=>row.map((value,index)=>columns[index][1]==='percent'?`${value}%`:value));
-    if(reportAction.dataset.reportAction==='print' && CUR.sampleOnly){window.print();return}
+    const comparison=CUR.id==='r-cmp';
+    const numbered=comparison||CUR.id==='r-sup';
+    const values=comparison?[...rows,accuracyComparisonTotal(rows)]:rows;
+    const headers=columns.map(([label])=>label);
+    const displayRows=values.map((row,i)=>{
+      const cells=row.map((value,index)=>value==null?'–':columns[index][1]==='percent'?`${forecastNumber.format(value)}%`:numbered&&typeof value==='number'?forecastNumber.format(value):value);
+      return numbered?[i<rows.length?i+1:'',...cells]:cells;
+    });
+    if(numbered)headers.unshift('No.');
     if(reportAction.dataset.reportAction==='excel'){
-      const csv=[columns.map(([label])=>label),...displayRows].map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(';')).join('\r\n');
+      const csv=[headers,...displayRows].map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(';')).join('\r\n');
       const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
-      const link=document.createElement('a');link.href=url;link.download=`${CUR.id}-contoh.csv`;link.click();
+      const link=document.createElement('a');link.href=url;
+      link.download=CUR.progress?`${CUR.id}-${PROGRESS_VIEW.from}-${PROGRESS_VIEW.to}.csv`:`${comparison?'Accuracy-Comparison':'Pola-Suplai'}-${FV.bulan}-${FV.tahun}.csv`;
+      link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }else{
       const printWindow=window.open('','_blank');
       if(!printWindow){toast('Izinkan jendela baru untuk Print.');return}
       const tr=row=>`<tr>${row.map(value=>`<td>${K.esc(String(value))}</td>`).join('')}</tr>`;
-      const context=`Filter: ${[...CUR.f,...(CUR.range?['from','to']:[])].map(key=>`${{from:'Mulai',to:'Sampai'}[key]||F[key]}: ${FV[key]}`).join(' · ')}`;
-      printWindow.document.write(`<!doctype html><html lang="id"><meta charset="utf-8"><title>${K.esc(pageTitle(CUR))} · WebForecast</title><style>body{font:13px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px;text-align:left}th{background:#eee}@page{size:landscape}</style><h1>${K.esc(pageTitle(CUR))}</h1><p>${K.esc(context)}</p><table><thead>${tr(columns.map(([label])=>label))}</thead><tbody>${displayRows.map(tr).join('')}</tbody></table></html>`);
+      const selected=CUR.progress?PROGRESS_VIEW:FV;
+      const keys=CUR.progress?['from','to','fungsi','produk',...(CUR.id==='pf-dep'?['region']:[])]:[...(CUR.f||[]),...(CUR.range?['from','to']:[])];
+      const context=`Filter: ${keys.map(key=>`${{from:'Mulai',to:'Sampai'}[key]||F[key]}: ${selected[key]}`).join(' · ')}`;
+      printWindow.document.write(`<!doctype html><html lang="id"><meta charset="utf-8"><title>${K.esc(pageTitle(CUR))} · WebForecast</title><style>body{font:13px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px;text-align:left}th{background:#eee}@page{size:landscape}</style><h1>${K.esc(pageTitle(CUR))}</h1><p>${K.esc(context)}</p><table><thead>${tr(headers)}</thead><tbody>${displayRows.map(tr).join('')}</tbody></table></html>`);
       printWindow.document.close();printWindow.focus();printWindow.print();
     }
     return;
@@ -120,7 +174,7 @@ content.addEventListener('click',e=>{
     return;
   }
   const out=document.getElementById('out');
-  if(!out.dataset.orig)out.dataset.orig=FULL||out.innerHTML;
+  if(!out.dataset.orig)out.dataset.orig=out.innerHTML;
   const miss=reqMissing();
   if(miss.length){miss.forEach(k=>setErr(content.querySelector(`[data-f="${k}"]`),'Wajib dipilih'));document.getElementById('f-'+miss[0]).focus();return}
   if(b.dataset.run==='act'){
@@ -131,8 +185,6 @@ content.addEventListener('click',e=>{
     setTimeout(()=>{b.disabled=false;
       out.innerHTML=out.dataset.orig;
       kitToast(file?'File “'+file.name+'” diunggah':p.type==='settings'?'File siap diunduh':'Perubahan tersimpan')},700);return}
-  b.disabled=true;out.innerHTML=SK;
-  setTimeout(()=>{b.disabled=false;syncReq();showResult(out,out.dataset.orig)},650);
 });
 document.querySelector('header').addEventListener('click',e=>{const t=e.target.closest('[data-toast]');if(t)toast(t.dataset.toast)});
 
@@ -377,6 +429,7 @@ document.getElementById('profileLogout').onclick=()=>{
 if (REQUESTED_PAGE_ID !== PAGE_ID) location.replace(hrefFor('home'));
 else if(location.hash.startsWith('#/')&&PAGE_ID==='home'){const id=location.hash.slice(2);if(PAGES[id])location.replace(hrefFor(id))}
 render();
+mountChartTooltips();
 if(CUR.type==='time'){
   const fields=[document.getElementById('d1'),document.getElementById('d2')];
   timeChanges=watchFormChanges(content,content.querySelector('[data-run="act"]'),

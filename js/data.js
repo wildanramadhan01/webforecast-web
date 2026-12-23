@@ -153,6 +153,7 @@ const C={ // kolom tabel per jenis data
  sales:[['Tanggal','t'],['Fungsi','t'],['Plant','t'],['Material','t'],['Volume (KL)','n']],
  rekap:[['Region','t'],['Material','t'],['Forecast (KL)','n'],['Realisasi (KL)','n'],['Accuracy','p']],
  acc:[['Material','t'],['Region','t'],['Forecast','n'],['Aktual','n'],['Accuracy','p'],['Status','s']],
+ accuracyComparison:[['Depot','t'],['Forecast Summary (KL)','decimal'],['Actual (KL)','decimal'],['Actual vs Forecast Summary (%)','percent'],['Error (%)','percent'],['Accuracy (%)','percent'],['Weight (%)','percent']],
  file:[['Nama File','t'],['Fungsi','t'],['Diupload Oleh','t'],['Waktu','t'],['Status','s']],
  pola:[['No.','t'],['Objective Supply','t'],['Plant Code','t'],['Produk','t'],['','a']],
  ship:[['No.','t'],['Ship To','t'],['Customer Name','t'],['Region','t'],['Create Date','datetime'],['','a']],
@@ -173,14 +174,15 @@ const MENU=[
  {g:'Commit',items:[
   {id:'commit-m2',t:'Commit Material M+2',f:['bulan','tahun'],a:['Simpan Commit'],c:'mat',pri:'Simpan Commit',d:'Tetapkan volume commit per material untuk dua bulan ke depan.'},
   {id:'commit-m1',t:'Commit Material M+1',f:['bulan','tahun'],a:['Simpan Commit'],c:'mat',pri:'Simpan Commit',d:'Tetapkan volume commit per material untuk bulan depan.'},
-  {id:'cs-region',t:'Region',viz:'pusat',d:'Status commit region Ex UPMS 3 per fungsi, M+2 dan M+1.'},
-  {id:'cs-pusat',t:'Pusat',viz:'pusat',d:'Status commit di kantor pusat per fungsi, M+2 dan M+1.'}]},
+  {t:'Commit Status',i:'check',sub:[
+    {id:'cs-region',t:'Region',viz:'pusat',d:'Status commit region Ex UPMS 3 per fungsi, M+2 dan M+1.'},
+    {id:'cs-pusat',t:'Pusat',viz:'pusat',d:'Status commit di kantor pusat per fungsi, M+2 dan M+1.'}]}]},
  {g:'Forecast Data',items:[
   {id:'fd-actual',t:'Actual Sales',f:['bulan','tahun','region','fungsi'],liveTable:true,proceedLabel:'Proceed Exceed File',c:'sales',d:'Lihat penjualan aktual hasil unduhan dari sistem sumber.'},
-  {id:'fd-file',t:'Data File Forecast Pro',f:['bulan','tahun','fungsi'],c:'file',hdr:1,d:'Riwayat file Forecast Pro yang sudah diunggah.'}]},
+  {id:'fd-file',t:'Data File Forecast Pro',f:['bulan','tahun','fungsi'],c:'file',hdr:1,liveTable:true,d:'Riwayat file Forecast Pro yang sudah diunggah.'}]},
  {g:'Maintain Data',items:[
-  {t:'Input Revisi Forecast',i:'edit',sub:[
-    {id:'in-day',t:'Input Harian',f:['bulan','tahun','produk','region','fungsi'],hdr:1,dl:'Download Template',exp:'Export to Excel',c:'daily',liveTable:true,d:'Revisi forecast per hari.'},
+  {id:'in-day',t:'Input Harian',f:['bulan','tahun','produk','region','fungsi'],hdr:1,dl:'Download Template',exp:'Export to Excel',c:'daily',liveTable:true,d:'Revisi forecast per hari.'},
+  {t:'Input Revisi Forecast Summary',i:'edit',sub:[
     {id:'in-m2',t:'Input M+2',f:['bulan','tahun','region'],hdr:1,dl:'Download Template Excel',exp:'Export to Excel',c:'forecastM2',liveTable:true,d:'Revisi forecast M+2 beserta justifikasi.'},
     {id:'in-m1',t:'Input M+1',f:['bulan','tahun','region'],exp:'Export to Excel',c:'forecastM1',liveTable:true,d:'Penetapan forecast M+1.'}]},
   {id:'md-pm',t:'Pola Suplai Master (default)',c:'pola',hdr:1,d:'Pola suplai bawaan antar plant.'},
@@ -199,12 +201,12 @@ const MENU=[
     {id:'r-m1',t:'View Rekap Data M+1',f:['bulan','tahun','fungsi'],recap:'M+1'},
     {id:'r-ot',t:'View Rekap OT',f:['bulan','tahun'],recap:'OT'}]},
   {id:'r-chk',t:'Check Material per Depot',f:['bulan','tahun','fungsi'],c:'mat',liveTable:true,d:'Cek material yang tersedia di tiap depot.'},
-  {id:'r-chart',t:'See Realization Chart',message:'Tampilan di web nya gada kontennya dan error.'},
-  {id:'r-cmp',t:'Accuracy Comparison',message:'Tampilan di web nya gada kontennya dan error.'},
-  {id:'r-sup',t:'Pola Suplai',message:'Tampilan di web nya gada kontennya dan error.'},
+  {id:'r-chart',t:'See Realization Chart',f:['bulan','tahun','region','fungsi'],report:true},
+  {id:'r-cmp',t:'Accuracy Comparison',f:['bulan','tahun','region','fungsi','produk'],c:'accuracyComparison',report:true},
+  {id:'r-sup',t:'Pola Suplai',f:['bulan','tahun','region'],c:'supplyReport',report:true},
   {t:'Rekap Progress Forecast Accuracy',i:'bars',sub:[
-    {id:'pf-reg',t:'Region',message:'Tampilan di web nya gada kontennya dan error.'},
-    {id:'pf-dep',t:'Depot',message:'Tampilan di web nya gada kontennya dan error.'}]},
+    {id:'pf-reg',t:'Region',report:true,progress:true},
+    {id:'pf-dep',t:'Depot',report:true,progress:true}]},
   {t:'Rekap Realisasi',i:'bars',sub:[
     {id:'rr-reg',t:'Region',f:['bulan','tahun','fungsi'],recap:'Realisasi',recapLevel:'Region'},
     {id:'rr-dep',t:'Depot',f:['bulan','tahun','region','fungsi'],recap:'Realisasi',recapLevel:'Depot'}]}]},
@@ -223,24 +225,11 @@ if (APP_ROLE === 'Region') {
   Object.assign(regionCommit.items.find(p => p.id === 'commit-m2'), {f:['bulan','tahun','region'], hdr:1, c:'forecastM2', liveTable:true, d:'Tinjau forecast M+3 dan M+2 per depot sebelum commit.'});
   MENU.splice(MENU.findIndex(g => g.g === 'Forecast Data'), 1);
   const regionMaintain = MENU.find(g => g.g === 'Maintain Data');
-  const regionInputs = regionMaintain.items.find(p => p.t === 'Input Revisi Forecast');
+  const regionInputs = regionMaintain.items.find(p => p.t === 'Input Revisi Forecast Summary');
   const regionM2 = regionInputs.sub.find(p => p.id === 'in-m2');
   regionM2.d = 'Revisi forecast M+2 Region berdasarkan M+3.';
-  regionInputs.t = 'Input Revisi Forecast Summary';
   regionInputs.sub = [{id:'in-m3',t:'Input M+3',f:['bulan','tahun','region'],hdr:1,dl:'Download Template Excel',exp:'Export to Excel',c:'forecastM3',liveTable:true,d:'Input forecast M+3 Region.'}, regionM2];
   regionMaintain.items = regionMaintain.items.filter(p => p === regionInputs || ['md-mat','md-work'].includes(p.id));
-  const reportPages = MENU.find(g => g.g === 'Report').items.flatMap(p => p.sub || [p]);
-  for (const report of [
-    {id:'r-chart',t:'See Realization Chart',f:['bulan','tahun','region','fungsi'],report:true},
-    {id:'r-cmp',t:'Accuracy Comparison',f:['bulan','tahun','region','fungsi','produk'],report:true},
-    {id:'r-sup',t:'Pola Suplai',f:['bulan','tahun','region'],report:true},
-    {id:'pf-reg',t:'Region',report:true,sampleOnly:true},
-    {id:'pf-dep',t:'Depot',report:true,sampleOnly:true}
-  ]) {
-    const page = reportPages.find(p => p.id === report.id);
-    delete page.message;
-    Object.assign(page, report);
-  }
 }
 const ICON={home:'M3 11l9-8 9 8M5 10v10h14V10',check:'M4 12l5 5L20 6',edit:'M4 20h4L19 9l-4-4L4 16v4z',table:'M3 5h18v14H3zM3 10h18M9 5v14',bars:'M5 20V10M12 20V4M19 20v-7',book:'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',file:'M7 3h7l5 5v13H7zM14 3v5h5',dot:'M12 12h.01'};
 const svg=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;

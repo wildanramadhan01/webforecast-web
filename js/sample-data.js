@@ -261,7 +261,7 @@ function mountTable(el){
   if (!CUR.deleteOnly) rowActions.push({key:'edit',label:'Ubah',icon:EDIT_I});
   if (CUR.del || CUR.deleteOnly) rowActions.push({key:'del',label:CUR.deleteOnly?'Delete':'Hapus',icon:DEL_I,danger:true});
   api=kitTable(el.querySelector('table'),kc,data,{perPage:per,numbered:true,render,
-    stickyLeft:options.stickyLeft,columnGroups:options.columnGroups,sumFrom:options.sumFrom,empty:options.empty,filterChoices,
+    stickyLeft:options.stickyLeft,columnGroups:options.columnGroups,sumFrom:options.sumFrom,summarize:options.summarize,empty:options.empty,filterChoices,
     filterLabel:(key,value)=>kind[key]==='dateShort'?kitDmyShort(value):value,
     toolbar:{label:CUR?CUR.t:'data',externalSearch:hasTableToolbar(CUR),search:options.search,...options.toolbar},
     actions:options.actions ?? (hasAct?()=>rowActions:null),actionLabel:CUR.deleteOnly?'Delete':'Action',
@@ -439,6 +439,18 @@ function recapSections(period, month, year, level, region, fungsi) {
 }
 
 /* ===== grafik SVG ===== */
+function chartTipAttrs(title, rows, focusable=true){
+  const data={title,rows};
+  const label=[title,...rows.map(([name,value])=>`${name}: ${value}`)].join(', ');
+  return `data-chart-tooltip="${K.esc(JSON.stringify(data))}" ${focusable?'tabindex="0" ':''}aria-label="${K.esc(label)}"`;
+}
+function chartHitAreas(points,left,right,top,bottom){
+  return points.map((point,index)=>{
+    const start=index?(points[index-1].x+point.x)/2:left;
+    const end=index<points.length-1?(point.x+points[index+1].x)/2:right;
+    return `<rect class="chart-hit-area" x="${start}" y="${top}" width="${end-start}" height="${bottom-top}" ${chartTipAttrs(point.title,point.rows)}></rect>`;
+  }).join('');
+}
 function lineChart(seed,w=640,h=240){
   const r=rng(seed),p=32,fc=[],rl=[];
   for(let i=0;i<12;i++){const b=520+Math.sin(i/2)*60;fc.push(b+r()*30);rl.push(b+(r()-.5)*70)}
@@ -453,7 +465,9 @@ function lineChart(seed,w=640,h=240){
    ${[0,1,2,3].map(i=>`<line x1="${p}" x2="${w-p}" y1="${p+i*(h-p*2)/3}" y2="${p+i*(h-p*2)/3}" stroke-dasharray="4 4" stroke="rgb(var(--line))"/>`).join('')}
    ${mon.map((m,i)=>i%2?"":`<text x="${X(i)}" y="${h-8}" font-size="11" text-anchor="middle" fill="rgb(var(--mute))">${m}</text>`).join('')}
    <path d="${path(fc)}" fill="none" stroke="rgb(var(--accent))" stroke-width="2" stroke-linecap="round"/>
-   <path d="${path(rl)}" fill="none" stroke="rgba(59,125,221,.7)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4"/>
+   <path d="${path(rl)}" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4"/>
+   ${rl.map((value,i)=>`<circle cx="${X(i)}" cy="${Y(value)}" r="2.5" fill="#10b981"/>`).join('')}
+   ${chartHitAreas(mon.map((month,i)=>({x:X(i),title:`${OPT.bulan[i]} ${CURRENT_PERIOD.tahun}`,rows:[['Forecast',`${forecastNumber.format(fc[i])} KL`],['Realisasi',`${forecastNumber.format(rl[i])} KL`],['Selisih',`${forecastNumber.format(rl[i]-fc[i])} KL`]]})),p,w-p,p,h-p)}
 </svg>
-   <div class="mt-2 flex gap-4 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-4 h-0 border-t-2 border-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 border-t-2 border-dotted border-blue-500 !h-0"></i>Realisasi</span></div>`;
+   <div class="mt-2 flex gap-4 text-[12.5px] text-mute"><span class="flex items-center gap-1.5"><i aria-hidden="true" class="w-4 h-0 border-t-2 border-accent"></i>Forecast</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 border-t-2 border-dotted border-emerald-500 !h-0"></i>Realisasi</span></div>`;
 }

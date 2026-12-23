@@ -89,6 +89,16 @@ body:has(#palette[open]),body[data-nav=open]{overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .depot-progress-chart{overflow:hidden}
 .depot-progress-chart svg{max-width:760px;margin-inline:auto}
+.chart-tooltip{position:fixed;z-index:90;min-width:180px;max-width:min(330px,calc(100vw - 16px));padding:10px 12px;background:rgb(var(--card));color:rgb(var(--fg));border:1px solid rgb(var(--line2));border-radius:10px;box-shadow:0 8px 22px rgb(0 0 0/.13);font-size:12px;line-height:1.5;pointer-events:none;opacity:0;visibility:hidden;transform:scale(.97);transition:opacity 100ms ease-out,transform 100ms ease-out,visibility 0s 100ms}
+.chart-tooltip.is-visible{opacity:1;visibility:visible;transform:scale(1);transition:opacity 150ms ease-out,transform 150ms ease-out,visibility 0s}
+.chart-tooltip-title{font-weight:600;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgb(var(--line))}
+.chart-tooltip-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;color:rgb(var(--mute))}
+.chart-tooltip-row+.chart-tooltip-row{margin-top:4px}
+.chart-tooltip-row strong{font-weight:500;color:rgb(var(--fg));white-space:nowrap;font-variant-numeric:tabular-nums}
+.chart-hit-area{fill:transparent;outline:none;cursor:crosshair;transition:fill 100ms ease-out}
+.chart-hit-area:is(:hover,:focus-visible){fill:rgb(var(--accent)/.07)}
+[data-chart-tooltip]:focus-visible{outline:2px solid rgb(var(--accent));outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.chart-tooltip,.chart-hit-area{transition:none}}
 .depot-report-section{padding:16px}
 .depot-report-section .depot-progress-layout{margin-bottom:16px}
 .depot-progress-legend{display:flex;flex-wrap:wrap;gap:4px 18px}

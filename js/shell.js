@@ -16,7 +16,7 @@ const pageIcons={
   'md-pm':'Network', 'md-p':'Workflow', 'md-ship':'Truck', 'md-mat':'Package',
   'md-time':'Clock', 'md-dep':'Warehouse', 'md-map':'Waypoints', 'md-work':'CalendarDays',
   'r-acc':'Target', 'r-chk':'ListChecks', 'r-chart':'ChartLine', 'r-cmp':'GitCompare', 'r-sup':'Workflow',
-  bars:'ChartColumn', table:'Table2', edit:'PencilLine', book:'BookOpen', list:'List', theme:'SunMoon'
+  bars:'ChartColumn', table:'Table2', check:'ClipboardCheck', edit:'PencilLine', book:'BookOpen', list:'List', theme:'SunMoon'
 };
 function pageIcon(item,size='w-3.5 h-3.5'){
   const icons=window.lucide?.icons;
